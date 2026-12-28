@@ -159,6 +159,7 @@ class ChkPlayerSettingsEditor {
       required String messageId,
       List<String> messageArguments = const [],
       int? offset,
+      int? playerSlot,
       String section = 'OWNR',
     }) {
       result.add(
@@ -170,6 +171,7 @@ class ChkPlayerSettingsEditor {
           severity: DiagnosticSeverity.warning,
           stage: DiagnosticStage.validate,
           sectionName: section,
+          playerSlot: playerSlot,
           byteOffset: offset,
         ),
       );
@@ -216,6 +218,7 @@ class ChkPlayerSettingsEditor {
           'Player ${player + 1} has ${counts[player]} start locations.',
           messageId: 'editorPlayerHasStartLocations',
           messageArguments: ['${player + 1}', '${counts[player]}'],
+          playerSlot: player,
           offset: offset,
         );
       } else if (active && counts[player] == 0) {
@@ -224,6 +227,7 @@ class ChkPlayerSettingsEditor {
           'Player ${player + 1} has no start location; check the intended UMS setup.',
           messageId: 'editorPlayerHasNoStartLocationCheckTheIntendedUMS',
           messageArguments: ['${player + 1}'],
+          playerSlot: player,
           offset: offset,
         );
       }
@@ -233,6 +237,7 @@ class ChkPlayerSettingsEditor {
           'Inactive player ${player + 1} owns a start location.',
           messageId: 'editorInactivePlayerOwnsAStartLocation',
           messageArguments: ['${player + 1}'],
+          playerSlot: player,
           offset: offset,
         );
       }

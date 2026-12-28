@@ -12,7 +12,7 @@
 | A · M6.2 / EP0 | [삭제 계약](DOODAD_DELETION.md), ObjectEditingController, SaveMapController, 아래 MPQ 회귀 | 거절 사례별 선택·이력 불변 확인, 실제 카탈로그와 일치하는 입력으로 R03 외부 재저장과 통행 확인. 재현 없이 허용 범위를 넓히지 않는다. |
 | B · EP1 | [배치 미리보기](PLACEMENT_PREVIEW.md), [스냅](PLACEMENT_GRID_SNAP.md), [클릭 재계산·재확인과 검사/자유 정책표](CATALOG_PLACEMENT_PREFLIGHT.md), 터렛·관계 필수 단독 배치 거절 | 지원 예외 확대에 필요한 유형별 근거와 실제 게임의 충돌·전력·크립 비교가 남는다. |
 | B · M6.3 / EP2 | typed 설정 편집기, [DAT·CRGB·참조 치환](SETTINGS_TRIGGER_EDITING.md), 아래 기본값·플레이어 상속과 색상 버전 전환 회귀 | 무기·업그레이드·연구·클로킹·생산·세력·확장 색상을 한 항목만 바꿔 게임 비교한다. |
-| C · M6.4~M7 / EP3~4 | [ISOM](ISOM_BRUSHES.md), [기본 도구](BASIC_EDITING_TOOLS.md), DocumentTransferController와 전송 대화상자, 일반 트리거·브리핑 | 새/기존 맵에서 안개·시작점·자원·경사로·문자열·WAV·목표 편집과 검사 항목 이동을 연결 검증한다. 위치·문자열·사운드 ID 전후 표시, 충돌·취소·오래된 계획 폐기·단일 Undo를 R04로 확인한다. |
+| C · M6.4~M7 / EP3~4 | [ISOM](ISOM_BRUSHES.md), [기본 도구](BASIC_EDITING_TOOLS.md), [시작 위치·소유자 경고 이동](SELECTION_NAVIGATION.md), DocumentTransferController와 전송 대화상자, 일반 트리거·브리핑 | 새/기존 맵에서 안개·시작점·자원·경사로·문자열·WAV·목표 편집과 나머지 검사 항목 이동을 연결 검증한다. 위치·문자열·사운드 ID 전후 표시, 충돌·취소·오래된 계획 폐기·단일 Undo를 R04로 확인한다. |
 | C · EP5 | [소스 작업 공간](SOURCE_WORKSPACE.md), [초안 복구](EUD_SOURCE_TRANSLATION_RECOVERY.md), RecoverySnapshot | 지원 밖 표현의 원문·위치 보존과 일반 경로 외부 컴파일러 호출 0회를 검증한다. 강제 종료 후 원본/복구본 선택과 외부 변경 차단을 R05로 확인한다. |
 | D · FR-107 | saveAs의 검증·승격, SafeEudBuildPipeline, EudBuildRecord, LocalMapFileFingerprintGateway | 일반 저장과 EUD 빌드를 분리하는 테스트 메뉴, 문서·소스 지문 고정, 경로·생성 시각·종류·도구 버전·최신 여부 표시가 남는다. 실패/취소/편집 시 이전 성공을 무효화하고 실행 직전 지문을 재검사한다. 확인된 실행 경로가 없으면 폴더와 수동 안내를 제공한다. 결과 기록은 CHK 밖에 보관한다. |
 | D · M6.3.1~2 | [EUD 보완](EUD_COMPLETION.md), 후보 61개와 공유 대상, epScript/Python 빌드 | 필드별 공유 대상·초기/실행 규칙·도구 버전·싱글/멀티 기록. 실드는 배치·생성·변신·회복별로 관찰하고 강제 보충하지 않는다. 공유 무기 대조군과 동일 출력·명령 순서의 두 클라이언트에서 주기·재사용·승패·연결을 비교한다. 미관찰 조합은 실험으로 유지한다. |
@@ -78,6 +78,25 @@ COLR·미지 섹션·위 확장 설정 쌍의 바이트 보존과 전환 후 편
 별도 배치 회귀 4건은 합성 capability의 Subunit 및 관계 필수 플래그 각각에
 대해 UNIT·THG2의 미리보기와 실제 명령이 같은 코드로 거절되고 세션·Undo가
 유지되는지 확인한다. 특정 ID 전체에 대한 예외 허용을 추가하지 않는다.
+
+## B·C 자동 검증 기록
+
+2026-12-28 Windows, Flutter 3.47.5 / Dart 3.13.4. 기준 SDK 3.44.8 검증은
+별도다. B 단계에서 Windows 빌드와 병행한 전체 실행 중 지형 분석·객체
+스프라이트·트리거 변환 시간 상한을 초과했다. 상한을 변경하지 않고 성능
+테스트를 순차 실행해 23개 통과, 이후 단독 전체 실행에서 2,887개 통과와
+135개 조건부 건너뜀을 확인했다. Release 성능 측정으로 사용하지 않는다.
+
+C 단계는 Windows Debug의 MAP_ARCHIVE_HELPER_PATH와 SDK의 DART_EXECUTABLE_PATH를
+지정하고 아래 test/integration 파일을 순차 실행했다. 9건 통과이며 전체
+테스트와 합산하지 않는다. 개별 자동 검증으로 R01~07 통합 판정을 대체하지 않는다.
+
+| 관련 범위 | 테스트 파일 | 확인한 동작 |
+|---|---|---|
+| R01·02 | new_map_roundtrip_test, settings_trigger_archive_smoke_test | 신규 MPQ·사운드 저장과 재열기, 기존 출력 보호, CRGB·트리거 치환 바이트 보존 |
+| R04 | document_transfer_roundtrip_test, mixed_document_transfer_roundtrip_test, multi_map_workspace_roundtrip_test | 일반 트리거·PCM 참조, raw/ISOM 두다드와 오버레이, 원본 둘 보존, 비활성 문서 Save As와 Undo 분리 |
+| 일반 제작 | trigger_script_archive_smoke_test | 세 언어의 동일 일반 맵 저장 결과와 원본 보존 |
+| R05 | autosave_roundtrip_test, trigger_draft_crash_recovery_test | 편집 맵·WAV 복구와 Save As, 테스트 작성 프로세스 강제 종료 후 정상 초안 복구와 불완전 세대 제외 |
 
 ## 출시 기록
 

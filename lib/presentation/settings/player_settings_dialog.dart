@@ -10,7 +10,12 @@ import '../../domain/chk/typed/chk_player_settings_editor.dart';
 import '../../domain/chk/typed/chk_player_colors.dart';
 
 class PlayerSettingsDialog extends StatefulWidget {
-  const PlayerSettingsDialog({required this.controller, super.key});
+  const PlayerSettingsDialog({
+    required this.controller,
+    this.focusRequest,
+    super.key,
+  });
+  final ({int slot, int sequence})? focusRequest;
   final ObjectEditingController controller;
   @override
   State<PlayerSettingsDialog> createState() => _PlayerSettingsDialogState();
@@ -28,7 +33,17 @@ class _PlayerSettingsDialogState extends State<PlayerSettingsDialog> {
   @override
   void initState() {
     super.initState();
+    _player = widget.focusRequest?.slot ?? 0;
     _reload();
+  }
+
+  @override
+  void didUpdateWidget(PlayerSettingsDialog oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final request = widget.focusRequest;
+    if (request != null && request != oldWidget.focusRequest) {
+      _player = request.slot;
+    }
   }
 
   void _reload() {

@@ -41,6 +41,17 @@ class ChkObjectReferenceValidator {
         : null;
     final maximumX = dimensions == null ? null : dimensions.width * 32;
     final maximumY = dimensions == null ? null : dimensions.height * 32;
+    ({int x, int y})? target(int x, int y) =>
+        maximumX != null &&
+            maximumY != null &&
+            maximumX <= 256 * 32 &&
+            maximumY <= 256 * 32 &&
+            x >= 0 &&
+            y >= 0 &&
+            x < maximumX &&
+            y < maximumY
+        ? (x: x, y: y)
+        : null;
 
     for (final section in objectViews.unitSections) {
       for (final unit in section.units) {
@@ -67,6 +78,7 @@ class ChkObjectReferenceValidator {
           recordLength: ChkUnitPlacement.recordLength,
           playerFieldOffset: 16,
           player: unit.owner,
+          mapPixel: target(unit.x, unit.y),
           objectLabel: 'Unit',
         );
       }
@@ -96,6 +108,7 @@ class ChkObjectReferenceValidator {
           recordLength: ChkDoodadPlacement.recordLength,
           playerFieldOffset: 6,
           player: doodad.owner,
+          mapPixel: target(doodad.x, doodad.y),
           objectLabel: 'Doodad',
         );
       }
@@ -125,6 +138,7 @@ class ChkObjectReferenceValidator {
           recordLength: ChkSpritePlacement.recordLength,
           playerFieldOffset: 6,
           player: sprite.owner,
+          mapPixel: target(sprite.x, sprite.y),
           objectLabel: 'Sprite',
         );
       }
@@ -245,6 +259,7 @@ void _validatePlayer(
   required int recordLength,
   required int playerFieldOffset,
   required int player,
+  required ({int x, int y})? mapPixel,
   required String objectLabel,
 }) {
   if (player >= ChkObjectReferenceValidator.minimumPlayer &&
@@ -254,6 +269,7 @@ void _validatePlayer(
   diagnostics.add(
     _warning(
       code: ChkObjectReferenceDiagnosticCodes.playerOutOfRange,
+      mapPixel: mapPixel,
       message:
           '$objectLabel ${recordIndex + 1} refers to player value $player, '
           'outside the supported 0..11 range.',
@@ -442,6 +458,7 @@ void _validateStringReference(
 }
 
 EditorDiagnostic _warning({
+  ({int x, int y})? mapPixel,
   required String code,
   required String message,
   required String sectionName,
@@ -453,6 +470,7 @@ EditorDiagnostic _warning({
   String? remediationId,
   List<String> remediationArguments = const [],
 }) => EditorDiagnostic(
+  mapPixel: mapPixel,
   code: code,
   message: message,
   messageId: messageId,

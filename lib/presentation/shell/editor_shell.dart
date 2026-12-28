@@ -172,6 +172,7 @@ class _EditorShellState extends State<EditorShell> with WidgetsBindingObserver {
   late List<EditorDiagnostic> _documentDiagnostics;
   late _WorkspaceView _workspaceView;
   bool _settingsVisited = false;
+  ({int slot, int sequence})? _playerFocus;
   late BasicEditingController _basicEditing;
   late SelectionNavigationController _selectionNavigation;
   MapNavigationTarget? _navigationTarget;
@@ -474,6 +475,7 @@ class _EditorShellState extends State<EditorShell> with WidgetsBindingObserver {
         layers: widget.mapLayerController,
       );
       _navigationTarget = null;
+      _playerFocus = null;
     }
     if (oldWidget.eudProjectWorkspace != widget.eudProjectWorkspace) {
       _projectSubscription?.cancel();
@@ -813,6 +815,22 @@ class _EditorShellState extends State<EditorShell> with WidgetsBindingObserver {
     setState(() {
       _workspaceView = _WorkspaceView.map;
     });
+  }
+
+  void _openMapDiagnostic(EditorDiagnostic diagnostic) {
+    final state = widget.openMapController.state;
+    if (state.session == null || !state.diagnostics.contains(diagnostic)) {
+      return;
+    }
+    final pixel = diagnostic.mapPixel;
+    if (pixel != null) {
+      _navigateTo(_selectionNavigation.goTo(pixel.x, pixel.y));
+      return;
+    }
+    final slot = diagnostic.playerSlot;
+    if (slot == null || slot < 0 || slot >= 8) return;
+    _playerFocus = (slot: slot, sequence: (_playerFocus?.sequence ?? 0) + 1);
+    _showSettingsWorkspace();
   }
 
   void _showSettingsWorkspace() {
@@ -1307,6 +1325,7 @@ class _EditorShellState extends State<EditorShell> with WidgetsBindingObserver {
                             ),
                             settingsPage: _settingsVisited
                                 ? MapSettingsDialog(
+                                    playerFocus: _playerFocus,
                                     controller: widget.objectEditingController,
                                     catalogController:
                                         widget.placementCatalogController,
@@ -1336,6 +1355,10 @@ class _EditorShellState extends State<EditorShell> with WidgetsBindingObserver {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         _OutputPanel(
+                          onMapDiagnostic:
+                              widget.openMapController.state.session == null
+                              ? null
+                              : _openMapDiagnostic,
                           onSourceDiagnostic: (d) =>
                               sourceAction(context, () async {
                                 await widget.eudSourceController.navigate(
@@ -5109,6 +5132,7 @@ enum _OutputPanelTab { problems, output, buildLog }
 
 class _OutputPanel extends StatefulWidget {
   const _OutputPanel({
+    this.onMapDiagnostic,
     required this.progress,
     required this.diagnostics,
     required this.eudBuildState,
@@ -5116,6 +5140,7 @@ class _OutputPanel extends StatefulWidget {
   });
 
   final OperationProgress? progress;
+  final ValueChanged<EditorDiagnostic>? onMapDiagnostic;
   final List<EditorDiagnostic> diagnostics;
   final EudBuildState eudBuildState;
   final ValueChanged<EditorDiagnostic>? onSourceDiagnostic;
@@ -5261,6 +5286,7 @@ class _OutputPanelState extends State<_OutputPanel> {
                   diagnostics.isEmpty
                       ? _OutputPanelMessage(l10n.noProblems)
                       : _DiagnosticList(
+                          onMapDiagnostic: widget.onMapDiagnostic,
                           diagnostics: diagnostics,
                           onSourceDiagnostic: widget.onSourceDiagnostic,
                         ),
@@ -5677,7 +5703,12 @@ Color _buildRecordStatusColor(EudBuildRecordStatus status) {
 }
 
 class _DiagnosticList extends StatelessWidget {
-  const _DiagnosticList({required this.diagnostics, this.onSourceDiagnostic});
+  const _DiagnosticList({
+    required this.diagnostics,
+    this.onSourceDiagnostic,
+    this.onMapDiagnostic,
+  });
+  final ValueChanged<EditorDiagnostic>? onMapDiagnostic;
   final ValueChanged<EditorDiagnostic>? onSourceDiagnostic;
 
   final List<EditorDiagnostic> diagnostics;
@@ -5727,6 +5758,19 @@ class _DiagnosticList extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
+              if (diagnostic.mapPixel case final point?
+                  when onMapDiagnostic != null)
+                TextButton(
+                  key: ValueKey('diagnostic-point-$index'),
+                  onPressed: () => onMapDiagnostic!(diagnostic),
+                  child: Text('(${point.x}, ${point.y})'),
+                ),
+              if (diagnostic.playerSlot != null && onMapDiagnostic != null)
+                TextButton(
+                  key: ValueKey('diagnostic-player-${diagnostic.playerSlot}'),
+                  onPressed: () => onMapDiagnostic!(diagnostic),
+                  child: Text('P${diagnostic.playerSlot! + 1}'),
+                ),
               Text(
                 diagnostic.code,
                 style: const TextStyle(

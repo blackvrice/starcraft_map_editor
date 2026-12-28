@@ -36,6 +36,33 @@ void main() {
     expect(document.isDirty, isFalse);
   });
 
+  test('only valid pixel positions can navigate from owner diagnostics', () {
+    final owners = [
+      _section('UNIT', _unitRecord(x: 0, y: 0, owner: 12)),
+      _section('DD2 ', _doodadRecord(x: 255, y: 255, owner: 12)),
+      _section('THG2', _spriteRecord(x: 256, y: 1, owner: 12)),
+    ];
+    final dim = _section('DIM ', const [8, 0, 8, 0]);
+    expect(
+      validate(_documentFromSections([dim, ...owners])).map((d) => d.mapPixel),
+      [(x: 0, y: 0), (x: 255, y: 255), null],
+    );
+    for (final dims in [
+      <RawChkSection>[],
+      [dim, dim],
+      [
+        _section('DIM ', const [1, 1, 8, 0]),
+      ],
+    ]) {
+      expect(
+        validate(
+          _documentFromSections([...dims, ...owners]),
+        ).every((d) => d.mapPixel == null),
+        isTrue,
+      );
+    }
+  });
+
   test('reports every invalid semantic reference at its raw field', () {
     final document = _documentFromSections([
       _section('DIM ', const [8, 0, 8, 0]),

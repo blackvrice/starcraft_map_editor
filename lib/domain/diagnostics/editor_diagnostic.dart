@@ -23,6 +23,8 @@ class EditorDiagnostic {
     this.remediationArguments = const [],
     this.filePath,
     this.sectionName,
+    this.playerSlot,
+    this.mapPixel,
     this.byteOffset,
     this.sourceLine,
     this.sourceColumn,
@@ -42,6 +44,10 @@ class EditorDiagnostic {
   final DiagnosticStage stage;
   final String? filePath;
   final String? sectionName;
+
+  /// Zero-based playable slot when the diagnostic targets player settings.
+  final int? playerSlot;
+  final ({int x, int y})? mapPixel;
   final int? byteOffset;
   final int? sourceLine;
   final int? sourceColumn;

@@ -532,7 +532,11 @@ void main() {
       final settings = InMemorySettingsStore();
       final recent = RecentProjectsService(settings);
       final progress = OperationProgressController();
-      final map = _createExtractedMap(includeMapInformation: true);
+      final map = _createExtractedMap(
+        includeMapInformation: true,
+        activeP8: true,
+        unitOwner: 12,
+      );
       final open = OpenMapController(
         archiveGateway: _FakeMapArchiveGateway(
           MapArchiveOpenResult.success(map: map),
@@ -600,7 +604,29 @@ void main() {
       expect(find.byKey(const Key('tech-apply')), findsNothing);
       await openSettings();
       expect(tester.widget<TextField>(energy()).controller!.text, '100');
-      await tab('Players');
+      await tester.tap(find.byKey(const Key('output-tab-problems')));
+      await tester.pumpAndSettle();
+      final point = find.text('(64, 64)');
+      await tester.ensureVisible(point);
+      await tester.tap(point);
+      await tester.pumpAndSettle();
+      final target = tester
+          .widget<MapCanvas>(find.byType(MapCanvas))
+          .navigationTarget!;
+      expect((target.left, target.top), (64, 64));
+      final jump = find.byKey(const Key('diagnostic-player-7'));
+      await tester.ensureVisible(jump);
+      await tester.tap(jump);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<DropdownButton<int>>(
+              find.byKey(const Key('player-settings-player')),
+            )
+            .value,
+        7,
+      );
+      expect(open.state.session!.isDirty, isFalse);
       await tab('Tech');
       expect(tester.widget<TextField>(energy()).controller!.text, '100');
       await tab('Map');
@@ -4040,7 +4066,11 @@ class _FakeMapFileFingerprintGateway implements MapFileFingerprintGateway {
   }
 }
 
-ExtractedMap _createExtractedMap({bool includeMapInformation = false}) {
+ExtractedMap _createExtractedMap({
+  bool includeMapInformation = false,
+  bool activeP8 = false,
+  int unitOwner = 0,
+}) {
   const mapWidth = 64;
   const mapHeight = 96;
   final terrainPayload = Uint8List(mapWidth * mapHeight * 2);
@@ -4069,13 +4099,14 @@ ExtractedMap _createExtractedMap({bool includeMapInformation = false}) {
     _section('DIM ', [mapWidth, 0, mapHeight, 0]),
     _section('ERA ', [4, 0]),
     _section('MTXM', terrainPayload),
-    _section('UNIT', _unitRecord(64, 64)),
+    _section('UNIT', _unitRecord(64, 64)..[16] = unitOwner),
     _section('DD2 ', _doodadRecord(64, 64)),
     _section('THG2', _spriteRecord(64, 64)),
     _section('MRGN', locationPayload),
     _section('STR ', _legacyStringTable(['Existing'])),
     if (includeMapInformation) _section('SPRP', [1, 0, 1, 0]),
-    if (includeMapInformation) _section('OWNR', List.filled(12, 0)),
+    if (includeMapInformation)
+      _section('OWNR', List.filled(12, 0)..[7] = activeP8 ? 6 : 0),
     if (includeMapInformation) _section('SIDE', List.filled(12, 1)),
     if (includeMapInformation) _section('COLR', [0, 1, 2, 3, 4, 5, 6, 7]),
     if (includeMapInformation) _section('UNIx', List<int>.filled(4168, 0)),

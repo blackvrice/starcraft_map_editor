@@ -16,11 +16,13 @@ class MapSettingsDialog extends StatefulWidget {
     required this.controller,
     required this.catalogController,
     this.embedded = false,
+    this.playerFocus,
     this.onClosed,
     this.onExecutionRules,
     super.key,
   });
   final bool embedded;
+  final ({int slot, int sequence})? playerFocus;
   final VoidCallback? onClosed;
   final VoidCallback? onExecutionRules;
   final ObjectEditingController controller;
@@ -38,6 +40,27 @@ class _MapSettingsDialogState extends State<MapSettingsDialog> {
   final _drafts = <int, bool>{};
   bool _closing = false;
   bool _allowClose = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.playerFocus != null) _focusPlayers();
+  }
+
+  @override
+  void didUpdateWidget(MapSettingsDialog oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.playerFocus != null &&
+        widget.playerFocus != oldWidget.playerFocus) {
+      _focusPlayers();
+    }
+  }
+
+  void _focusPlayers() {
+    _tab = 1;
+    _visited.add(1);
+  }
+
   Future<void> _close() async {
     if (_closing) return;
     _closing = true;
@@ -86,7 +109,10 @@ class _MapSettingsDialogState extends State<MapSettingsDialog> {
 
   Widget _page(int index) => switch (index) {
     0 => MapInformationDialog(controller: widget.controller),
-    1 => PlayerSettingsDialog(controller: widget.controller),
+    1 => PlayerSettingsDialog(
+      controller: widget.controller,
+      focusRequest: widget.playerFocus,
+    ),
     2 => ForceSettingsDialog(controller: widget.controller),
     3 => UnitSettingsDialog(
       selectedUnit: _selectedUnit,
@@ -159,7 +185,8 @@ class _MapSettingsDialogState extends State<MapSettingsDialog> {
           ),
         ),
         DefaultTabController(
-          key: ValueKey(_generation),
+          key: ValueKey((_generation, widget.playerFocus)),
+          initialIndex: _tab,
           length: 7,
           child: TabBar(
             isScrollable: true,
