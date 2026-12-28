@@ -1,0 +1,91 @@
+# 1.0 제작 흐름과 출시 검증
+
+2026-12-28 · 기준 e5a0e2a. [개발 계획](DEVELOPMENT_PLAN.md)의 기존 체크박스가
+완료 판정의 원본이다. 새 맵과 기존 맵을 각각 끝까지 제작하고, 원본을 보존하며,
+실제로 실행한 일반/EUD 출력을 구별할 수 있어야 한다. 아래 표의 부분 구현은
+개별 기능이 있어도 전체 제작 흐름의 인수가 남은 경우다.
+
+## 명세 대비 구현과 남은 작업
+
+| 순서 | 코드·테스트에서 확인한 범위 | 다음 구현과 합격 근거 |
+|---|---|---|
+| A · M6.2 / EP0 | [삭제 계약](DOODAD_DELETION.md), ObjectEditingController, SaveMapController, 아래 MPQ 회귀 | 거절 사례별 선택·이력 불변 확인, 실제 카탈로그와 일치하는 입력으로 R03 외부 재저장과 통행 확인. 재현 없이 허용 범위를 넓히지 않는다. |
+| B · EP1 | [배치 미리보기](PLACEMENT_PREVIEW.md), [스냅](PLACEMENT_GRID_SNAP.md), [카탈로그 검사](CATALOG_PLACEMENT_PREFLIGHT.md) | 최종 좌표·점유·사유·자료 출처와 수정 번호를 클릭 시 대조한다. 변경 시 재계산하고 결과가 다르면 재확인한다. 정상/자유별 충돌·지형·자원 거리 표, 공통 구조·참조 차단, 오래된 전력/크립 판정 불가, 터렛·연결 예외별 회귀가 필요하다. |
+| B · M6.3 / EP2 | typed 설정 편집기, [DAT·CRGB·참조 치환](SETTINGS_TRIGGER_EDITING.md), 아래 기본값 회귀 | 무기·업그레이드·연구·클로킹·생산·세력·확장 색상을 한 항목만 바꿔 게임 비교한다. 버전 전환과 플레이어별 설정 자체의 오류 표를 추가한다. |
+| C · M6.4~M7 / EP3~4 | [ISOM](ISOM_BRUSHES.md), [기본 도구](BASIC_EDITING_TOOLS.md), DocumentTransferController와 전송 대화상자, 일반 트리거·브리핑 | 새/기존 맵에서 안개·시작점·자원·경사로·문자열·WAV·목표 편집과 검사 항목 이동을 연결 검증한다. 위치·문자열·사운드 ID 전후 표시, 충돌·취소·오래된 계획 폐기·단일 Undo를 R04로 확인한다. |
+| C · EP5 | [소스 작업 공간](SOURCE_WORKSPACE.md), [초안 복구](EUD_SOURCE_TRANSLATION_RECOVERY.md), RecoverySnapshot | 지원 밖 표현의 원문·위치 보존과 일반 경로 외부 컴파일러 호출 0회를 검증한다. 강제 종료 후 원본/복구본 선택과 외부 변경 차단을 R05로 확인한다. |
+| D · FR-107 | saveAs의 검증·승격, SafeEudBuildPipeline, EudBuildRecord, LocalMapFileFingerprintGateway | 일반 저장과 EUD 빌드를 분리하는 테스트 메뉴, 문서·소스 지문 고정, 경로·생성 시각·종류·도구 버전·최신 여부 표시가 남는다. 실패/취소/편집 시 이전 성공을 무효화하고 실행 직전 지문을 재검사한다. 확인된 실행 경로가 없으면 폴더와 수동 안내를 제공한다. 결과 기록은 CHK 밖에 보관한다. |
+| D · M6.3.1~2 | [EUD 보완](EUD_COMPLETION.md), 후보 61개와 공유 대상, epScript/Python 빌드 | 필드별 공유 대상·초기/실행 규칙·도구 버전·싱글/멀티 기록. 실드는 배치·생성·변신·회복별로 관찰하고 강제 보충하지 않는다. 공유 무기 대조군과 동일 출력·명령 순서의 두 클라이언트에서 주기·재사용·승패·연결을 비교한다. 미관찰 조합은 실험으로 유지한다. |
+| E · M8 / EP6 | Windows Debug 빌드와 native 자동 검사 | 기준 SDK 재현, 같은 PC Release 소형/대형/다중 문서 열기·저장·드래그 p95·최대/종료 RSS 반복 측정. 20% 악화는 조사 제안이다. 키보드·고대비·DPI 100/150/200·한영·로그 비식별·고지·자산 목록·변경 기록·이전 프로젝트 이관을 검토한다. |
+
+네이티브 Lua, 임의 코드 역변환, 전체 LSP, 실시간 전력·크립 수집은 후속이다.
+FR-226 선택 코덱과 FR-227 이미지 출력은 라이선스·상한 조사 후 결정한다.
+지원 범위를 축소할 경우 별도 ADR을 남기고 미검증 항목과 M8을 열어 둔다.
+
+## A · R03 재현
+
+Windows에서 저장소 루트 기준으로 실행한다. 내보내기 변수는 선택 사항이다.
+지정하면 각 경우마다 새 하위 폴더에 자체 제작 원본 A와 앱 저장 경로로 만든
+삭제본 B를 복사한다. 테스트용 합성 레시피는 실제 게임의 타일·두다드 대응을
+보증하지 않는다. 로컬 카탈로그와 다르면 해당 입력의 게임 판정을 보류한다.
+
+```powershell
+flutter build windows --debug
+$env:MAP_ARCHIVE_HELPER_PATH = (Resolve-Path build/windows/x64/map_archive_helper/Debug/map_archive_helper.exe).Path
+$env:R03_EXPORT_DIR = Join-Path $PWD '.dart_tool/R03'
+flutter test test/integration/doodad_deletion_roundtrip_test.dart
+$pair = Get-ChildItem $env:R03_EXPORT_DIR -Directory -Filter 'R03-batch32-none-*' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+dart tool/compare_map_sections.dart "$($pair.FullName)/A.scx" "$($pair.FullName)/B.scx"
+Remove-Item Env:R03_EXPORT_DIR
+```
+
+고정 ID는 R03-모드-오버레이다. 마지막 임의 폴더 접미사는 실행 구분용이다.
+오버레이는 none, pureSprite, spriteUnit이며 batch32는 none만 사용한다.
+
+| 모드 또는 거부 사례 | 기대값 |
+|---|---|
+| active-single / single | (48,48) 픽셀의 DD2 상태 0 / 1 삭제, 관련 오버레이만 제거 |
+| batch / batch32 | 2개 / 32개 일괄 삭제. 32개는 타일 x=1~16, y=1~2의 MTXM 3200→1, DD2 264→8바이트 |
+| mixed / unit-addon / unit-nydus / location / all | 선택 스프라이트와 해당 유닛 관계·미참조 위치 처리, 미선택 위치 보존 |
+| neighbor, neighbor-other, neighbor-candidates 각각 -single / -batch | 같은 종류·다른 종류·복수 후보 이웃의 원시 DD2, 지형, 잔존 THG2 보존 |
+| 거부 33개 / 귀속 불명 / 복원 근거 부족 | doodad_batch_deletion_test 및 doodad_deletion_plan_test를 참조한다. 앱에서 바이트·선택·Undo 깊이 불변을 각각 기록한다. |
+
+성공 시 삭제 직후 Undo 깊이 1, Undo 원문 복원, Redo와 B 재열기 CHK 일치,
+A 바이트 불변을 검사한다. 외부 비교는 A 복사본에서 같은 선택·삭제·Undo·Redo
+후 S로 저장하고 B를 외부에서 C로 별도 저장한다. 앱에서 S와 C를 열고 위
+명령의 두 인수를 B/S, B/C로 바꿔 비교한다. SHA-256과 섹션 이름 순서,
+동명 섹션 출현 순번별 길이·지문, 공통 구간에서 다른 레코드 수와 앞 32개
+인덱스를 출력한다. 좌표는 왼쪽 DIM 기준이다. 삽입·삭제로 밀린 레코드는
+객체 종류·소유자·관계·위치 참조를 대조한다. 도구는 의미 동등성이나 MPQ
+내 다른 리소스의 일치 여부를 판정하지 않는다. 게임에서 B/C 통행과 잔상을 확인한다.
+
+## B · 설정 조합
+
+[30개 회귀](../test/domain/chk/settings_defaults_matrix_test.dart)는 각 행의 세 쌍에
+정상·누락·중복·1바이트 부족·1바이트 초과를 적용한다. 정상은 기본→사용자→기본
+변경 시 첫 섹션 패치만 허용하고 전체 원시 바이트 복원을 검사한다. 나머지는
+대상 설정 섹션 편집 거부와 원문 보존을 확인한다.
+
+| VER | 유닛 / 사용 | 업그레이드 / 레벨 | 기술 / 연구 |
+|---|---|---|---|
+| 63 | UNIS / PUNI | UPGS / UPGR | TECS / PTEC |
+| 206 | UNIx / PUNI | UPGx / PUPx | TECx / PTEx |
+
+## 출시 기록
+
+PAR-01~15, ML-01~12를 유지한다. 각 실행에 ID·출력 지문·환경/버전·기대값·관찰값·근거를
+남긴다. 아래 미실행은 이번 회차에 통합 시나리오를 수행하지 않았다는 뜻이다.
+필수 칸 미실행·실패, 원본 변경·유실·동기화 오류가 있으면 해당 범위 출시는 보류한다.
+
+| ID와 합격 관찰 | 구현 | 자동 | 앱 | 외부 | 싱글 | 멀티 | 배포 |
+|---|---|---|---|---|---|---|---|
+| R01 신규 2인 통로, 양측 브리핑·소리, P1 진입 후에만 승리·P2 대기 | 부분 | 미실행 | 미실행 | — | 미실행 | 미실행 | — |
+| R02 기존 SCM/SCX 한 설정 변경, 한글·중복·미지·WAV·원본 보존 | 부분 | 미실행 | 미실행 | 미실행 | 미실행 | — | — |
+| R03 혼합 삭제와 이웃·지형 보존 | 부분 | A/B 통과 | 미실행 | 미실행 | 미실행 | — | — |
+| R04 두 문서 트리거·위치 충돌 취소 후 재시도와 Undo | 부분 | 미실행 | 미실행 | 미실행 | 미실행 | — | — |
+| R05 대상 변경·권한 오류·빌드 실패·복구 후 과거 출력 차단 | 부분 | 미실행 | 미실행 | — | — | — | — |
+| R06 실드·사거리·공유 무기 대조군 일치 | 부분 | 미실행 | 미실행 | — | 미실행 | 미실행 | — |
+| R07 SDK 없는 일반 사용자 설치→R01·EUD→복구→제거 후 파일 보존 | 부분 | 미실행 | 미실행 | — | 미실행 | — | 미실행 |
+
+— 는 해당 시나리오의 필수 관찰 대상이 아니다. R07은 읽기 전용 설치 폴더,
+오프라인, 한글·공백 경로, 자산 없음, 도구 누락과 복구 안내를 각각 확인한다.

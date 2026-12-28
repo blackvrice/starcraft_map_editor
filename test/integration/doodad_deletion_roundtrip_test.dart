@@ -21,6 +21,8 @@ void main() {
   final helper = Platform.environment['MAP_ARCHIVE_HELPER_PATH'];
   for (final mode in [
     'single',
+    'active-single',
+    'batch32',
     'batch',
     'mixed',
     'unit-addon',
@@ -40,9 +42,11 @@ void main() {
         mode.startsWith('neighbor-other-') || multipleCandidates;
     final unitMixed = mode.startsWith('unit-') || mode == 'all';
     final locationMixed = mode == 'location' || mode == 'all';
+    final large = mode == 'batch32';
     final batch = mode != 'single' && !mode.endsWith('-single'),
         mixed = mode == 'mixed' || unitMixed || locationMixed;
     for (final overlay in [null, ...DoodadOverlaySemantic.values]) {
+      if (large && overlay != null) continue;
       test(
         'Doodad $overlay mode=$mode delete survives real MPQ Save As/reopen and preserves original',
         () async {
@@ -100,9 +104,14 @@ void main() {
                       batch: true,
                       nydus: mode == 'unit-nydus',
                     )
+                  : large
+                  ? largeBatchDeletionDocument()
                   : batch
                   ? batchDeletionDocument(overlay: overlay)
-                  : deletionDocument(overlay: overlay),
+                  : deletionDocument(
+                      state: mode == 'active-single' ? 0 : 1,
+                      overlay: overlay,
+                    ),
               before = const RawChkEncoder().encode(doc);
           maps.adoptRecoverySession(
             OpenedMapSession(
@@ -134,7 +143,9 @@ void main() {
           addTearDown(editing.dispose);
           final plan = batch
               ? editing.prepareDoodadDeletions(
-                  batchDeletionRequests(overlay: overlay),
+                  large
+                      ? batchDeletionRequests(count: 32)
+                      : batchDeletionRequests(overlay: overlay),
                   selectedSpriteRecordIndices: mixed ? [0, 1] : const [],
                   selectedUnitRecordIndices: unitMixed ? [0] : const [],
                   confirmedUnitPeerRecordIndices: unitMixed ? [1] : const [],
@@ -206,6 +217,14 @@ void main() {
             SaveMapStatus.saved,
           );
           expect(await File(input).readAsBytes(), original);
+          final export = Platform.environment['R03_EXPORT_DIR'];
+          if (export != null && export.isNotEmpty) {
+            final folder = await Directory(
+              export,
+            ).createTemp('R03-$mode-${overlay?.name ?? "none"}-');
+            await File(input).copy('${folder.path}/A.scx');
+            await File(output).copy('${folder.path}/B.scx');
+          }
           expect(
             (await maps.open(sourcePath: output)).status,
             OpenMapStatus.opened,
