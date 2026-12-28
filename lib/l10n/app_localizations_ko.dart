@@ -6706,6 +6706,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get placementNoSelection => '지원되는 오브젝트를 선택하고 배치를 확정하세요.';
 
   @override
+  String get placementPreviewChanged => '배치 결과가 변경되었습니다. 미리보기를 확인하고 다시 클릭하세요.';
+
+  @override
   String get placementGrid => '격자';
 
   @override

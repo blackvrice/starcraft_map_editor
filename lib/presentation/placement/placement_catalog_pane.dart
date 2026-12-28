@@ -151,6 +151,8 @@ String placementFailureText(
   'SC_CATALOG_ITEM_OBJECT_GRAPHIC_UNAVAILABLE' => l10n.catalogIssueGraphic,
   PlacementCatalogDiagnosticCodes.unsupportedSelection =>
     l10n.placementNoSelection,
+  PlacementCatalogDiagnosticCodes.previewChanged =>
+    l10n.placementPreviewChanged,
   PlacementCatalogDiagnosticCodes.noOpenMap => l10n.placementSessionReadOnly,
   _ => l10n.catalogCannotPlace,
 };

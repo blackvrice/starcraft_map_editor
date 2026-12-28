@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../../application/layers/map_layer_controller.dart';
 import '../../application/layers/selection_navigation_controller.dart';
+import '../../application/placement/placement_catalog_controller.dart';
 import '../../application/ports/starcraft_object_atlas_gateway.dart';
 import '../../application/terrain/terrain_editing_controller.dart';
 import '../../domain/terrain/terrain_tile_display_value.dart';
@@ -170,6 +171,7 @@ class _MapCanvasState extends State<MapCanvas> {
   TerrainTileCoordinate? _rectangleStart;
   TerrainTileCoordinate? _rectangleEnd;
   MapCanvasPointerCoordinate? _selectionStart;
+  CatalogPlacementPreview? _renderedPlacement, _pressedPlacement;
   MapCanvasPointerCoordinate? _selectionEnd;
   Offset? _selectionStartPosition;
   bool _selectionAdditive = false;
@@ -257,11 +259,19 @@ class _MapCanvasState extends State<MapCanvas> {
               ? null
               : layout.coordinateAt(_pointerPosition!);
           final ghost = widget.placementGhost;
+          _renderedPlacement = coordinate == null
+              ? null
+              : ghost?.inspectPlacement?.call(
+                  coordinate.pixelX,
+                  coordinate.pixelY,
+                );
           final ghostPoint = coordinate == null
               ? null
               : ghost?.pointAt?.call(coordinate.pixelX, coordinate.pixelY);
           final placementIssue = ghost == null || coordinate == null
               ? null
+              : _renderedPlacement != null
+              ? _renderedPlacement!.issueCode
               : ghost.issueCodeAtPixel != null
               ? ghost.issueCodeAtPixel!(coordinate.pixelX, coordinate.pixelY)
               : ghost.issueCodeAt?.call(
@@ -774,6 +784,17 @@ class _MapCanvasState extends State<MapCanvas> {
         setState(() {
           _activeEditPointer = event.pointer;
           _selectionStart = coordinate;
+          // Keep the displayed result across rebuilds until this gesture ends.
+          final displayed = _renderedPlacement;
+          _pressedPlacement =
+              displayed != null &&
+                  displayed.input ==
+                      (x: coordinate.pixelX, y: coordinate.pixelY)
+              ? displayed
+              : widget.placementGhost?.inspectPlacement?.call(
+                  coordinate.pixelX,
+                  coordinate.pixelY,
+                );
           _selectionEnd = coordinate;
           _selectionStartPosition = event.localPosition;
           _selectionAdditive =
@@ -913,6 +934,7 @@ class _MapCanvasState extends State<MapCanvas> {
             widget.onSelectionRequested?.call(
               MapCanvasSelectionRequest(
                 coordinate: start,
+                placement: _pressedPlacement,
                 additive: _selectionAdditive,
                 cycle: _selectionCycle,
               ),
@@ -990,6 +1012,7 @@ class _MapCanvasState extends State<MapCanvas> {
       _rectangleStart = null;
       _rectangleEnd = null;
       _selectionStart = null;
+      _pressedPlacement = null;
       _selectionEnd = null;
       _selectionStartPosition = null;
       _selectionAdditive = false;
@@ -1321,12 +1344,14 @@ final class MapCanvasOverlapRequest {
 
 final class MapCanvasSelectionRequest {
   const MapCanvasSelectionRequest({
+    this.placement,
     required this.coordinate,
     required this.additive,
     this.cycle = false,
   });
 
   final MapCanvasPointerCoordinate coordinate;
+  final CatalogPlacementPreview? placement;
   final bool additive;
   final bool cycle;
 }
@@ -1376,6 +1401,7 @@ class MapCanvasVisibleTiles {
 /// cursor so the user sees where a click lands before committing.
 final class MapCanvasPlacementGhost {
   const MapCanvasPlacementGhost({
+    this.inspectPlacement,
     this.tileWidth = 1,
     this.tileHeight = 1,
     this.issueCodeAt,
@@ -1395,6 +1421,7 @@ final class MapCanvasPlacementGhost {
 
   /// Exact point validation for catalog objects; preferred over tile callbacks.
   final String? Function(int pixelX, int pixelY)? issueCodeAtPixel;
+  final CatalogPlacementPreview Function(int x, int y)? inspectPlacement;
   final ({int x, int y}) Function(int pixelX, int pixelY)? pointAt;
   final int pointWidthPixels;
   final int pointHeightPixels;

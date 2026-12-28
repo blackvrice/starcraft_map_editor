@@ -6863,6 +6863,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Select and confirm a supported object before placing it.';
 
   @override
+  String get placementPreviewChanged =>
+      'Placement changed. Check the preview and click again.';
+
+  @override
   String get placementGrid => 'Grid';
 
   @override

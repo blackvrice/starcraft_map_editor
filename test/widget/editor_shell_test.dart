@@ -2508,12 +2508,13 @@ void main() {
           layers.setLocked(layer, false);
           await tester.pumpAndSettle();
           if (kind == StarCraftPlacementKind.unit) {
+            final held = await tester.startGesture(target);
             terrainGateway.blocked = true;
             await catalog.loadTerrainPlacement(reload: true);
             await tester.pumpAndSettle();
             expect(find.textContaining('unwalkable terrain'), findsOneWidget);
             expect(maps.state.session, same(before));
-            await tester.tapAt(target);
+            await held.up();
             await tester.pumpAndSettle();
             expect(
               catalog.state.lastPlacementIssueCode,
@@ -2538,6 +2539,18 @@ void main() {
           final rawPoint = retryPaint.layout.coordinateAt(
             target - tester.getTopLeft(find.byKey(const Key('map-canvas'))),
           )!;
+          final press = await tester.startGesture(target);
+          catalog.setOwner((catalog.state.owner + 1) % 8);
+          await tester.pumpAndSettle();
+          await press.up();
+          await tester.pumpAndSettle();
+          expect(
+            catalog.state.lastPlacementIssueCode,
+            PlacementCatalogDiagnosticCodes.previewChanged,
+          );
+          expect(find.textContaining('Check the preview'), findsOneWidget);
+          expect(maps.state.session, same(before));
+          expect(objects.state.undoDepth, 0);
           await tester.tapAt(target);
           await tester.pumpAndSettle();
           expect(catalog.state.isPlacementActive, isFalse);
@@ -3378,7 +3391,7 @@ final class _HoverTerrainGateway implements TerrainPlacementSnapshotGateway {
         megaTileReferences: List.generate(4096, (_) => List.filled(16, 0)),
         walkableMasks: [blocked ? 0 : 65535],
       ),
-      revision: 'synthetic-shell',
+      revision: 'synthetic-shell-$blocked',
       helperVersion: '0.3.0',
       cascLibRevision: 'pinned-casc',
       storageProduct: 's1',

@@ -122,6 +122,124 @@ final class _TerrainPlacementGateway
 }
 
 void main() {
+  for (final turret in [false, true]) {
+    for (final sprite in [false, true]) {
+      test(
+        'standalone refusal for turret=$turret THG2=$sprite preserves history',
+        () async {
+          final f = await _openFixture();
+          addTearDown(f.dispose);
+          final before = f.openMapController.state.session!;
+          final objects = f.objectEditingController;
+          final capability = UnitPlacementCapability(
+            unitId: turret ? 4 : 107,
+            isSubunit: turret,
+            requiresRelationLink: !turret,
+            isBuilding: !turret,
+            isSpellcaster: false,
+            hasShields: false,
+            isResourceContainer: false,
+            isGasResourceContainer: false,
+            hasHangar: false,
+            isFlyingBuilding: false,
+            isBurrowable: false,
+            isCloakable: false,
+            isInvincible: false,
+          );
+          final expected = turret
+              ? ObjectPlacementFactoryCodes.unitSubunit
+              : ObjectPlacementFactoryCodes.unitRelationRequired;
+          final preview = sprite
+              ? objects.previewCatalogSpriteUnit
+              : objects.previewCatalogUnit;
+          final place = sprite
+              ? objects.placeCatalogSpriteUnit
+              : objects.placeCatalogUnit;
+          expect(
+            preview(
+              capability: capability,
+              unitId: capability.unitId,
+              owner: 0,
+              pixelX: 64,
+              pixelY: 64,
+            ),
+            expected,
+          );
+          expect(
+            place(
+              capability: capability,
+              unitId: capability.unitId,
+              owner: 0,
+              pixelX: 64,
+              pixelY: 64,
+            ).issueCode,
+            expected,
+          );
+          expect(f.openMapController.state.session, same(before));
+          expect(objects.state.undoDepth, 0);
+        },
+      );
+    }
+  }
+  test(
+    'same-pixel snap and owner changes require a refreshed placement',
+    () async {
+      final f = await _openFixture(unitCapabilityAvailable: true);
+      addTearDown(f.dispose);
+      final c = f.controller
+        ..synchronizeSession(f.openMapController.state.session)
+        ..setInstallationPath(_installationPath);
+      await c.load(StarCraftPlacementKind.pureSprite);
+      c.confirm(c.state.items.first.key);
+      c.setContinuous(true);
+      final original = f.openMapController.state.session!;
+      final raw = c.inspectPlacement(63, 65);
+      expect(raw.source, isNotNull);
+      expect(raw.point, (x: 63, y: 65));
+      expect(raw.footprint, isNull);
+      c.setPointSnap(enabled: true, step: 32);
+      ObjectPlacementResult click(CatalogPlacementPreview shown) => c.placeAt(
+        displayed: shown,
+        pixelX: 63,
+        pixelY: 65,
+        tileX: 1,
+        tileY: 2,
+      );
+      expect(
+        click(raw).issueCode,
+        PlacementCatalogDiagnosticCodes.previewChanged,
+      );
+      final snapped = c.inspectPlacement(63, 65);
+      expect(snapped.point, (x: 64, y: 64));
+      c.setOwner(4);
+      expect(
+        click(snapped).issueCode,
+        PlacementCatalogDiagnosticCodes.previewChanged,
+      );
+      expect(f.openMapController.state.session, same(original));
+      expect(f.objectEditingController.state.undoDepth, 0);
+      final refreshed = c.inspectPlacement(63, 65);
+      expect(click(refreshed).isPlaced, isTrue);
+      final sprite = f
+          .openMapController
+          .state
+          .session!
+          .objectViews
+          .spriteSections
+          .single
+          .sprites
+          .last;
+      expect((sprite.x, sprite.y, sprite.owner), (64, 64, 4));
+      expect(f.objectEditingController.state.undoDepth, 1);
+      c.synchronizeSession(f.openMapController.state.session);
+      expect(
+        c.inspectPlacement(63, 65).documentRevision,
+        greaterThan(refreshed.documentRevision),
+      );
+      expect(click(refreshed).isPlaced, isTrue);
+    },
+  );
+
   _doodadRecipeLookupTests();
   _creepPlacementPolicyTests();
   _environmentInspectionTests();
@@ -166,7 +284,8 @@ void main() {
           c.placementPolicySupport[PlacementPolicyRule.resourceDistance],
           PlacementPolicySupportStatus.enabled,
         );
-        expect(c.previewAt(pixelX: 63, pixelY: 64, tileX: 1, tileY: 2), isNull);
+        final displayed = c.inspectPlacement(63, 64);
+        expect(displayed.issueCode, isNull);
         c.setPointSnap(enabled: true, step: 32);
         c.setBuildingTileAlignment(alignment == 'building');
         final before = f.openMapController.state.session!;
@@ -178,13 +297,35 @@ void main() {
         );
         expect(c.state, same(state));
         expect(
-          c.placeAt(pixelX: 63, pixelY: 64, tileX: 1, tileY: 2).issueCode,
+          c
+              .placeAt(
+                displayed: displayed,
+                pixelX: 63,
+                pixelY: 64,
+                tileX: 1,
+                tileY: 2,
+              )
+              .issueCode,
           ObjectPlacementDiagnosticCodes.resourceDistanceTooClose,
         );
         expect(f.openMapController.state.session, same(before));
         expect(f.objectEditingController.state.undoDepth, 0);
         expect(c.state.selection, same(state.selection));
+        final blocked = c.inspectPlacement(63, 64);
         c.setUnitPlacementPolicy(UnitPlacementPolicy.free);
+        expect(
+          c
+              .placeAt(
+                displayed: blocked,
+                pixelX: 63,
+                pixelY: 64,
+                tileX: 1,
+                tileY: 2,
+              )
+              .issueCode,
+          PlacementCatalogDiagnosticCodes.previewChanged,
+        );
+        expect(f.objectEditingController.state.undoDepth, 0);
         expect(c.state.checkResourceDistance, isFalse);
         expect(
           c.placementPolicySupport[PlacementPolicyRule.resourceDistance],
@@ -895,6 +1036,15 @@ void main() {
       String? preview() =>
           c.previewAt(pixelX: 64, pixelY: 64, tileX: 2, tileY: 2);
       expect(preview(), isNull);
+      final allowed = c.inspectPlacement(64, 64);
+      expect(allowed.terrainRevision, isNotEmpty);
+      ObjectPlacementResult click(CatalogPlacementPreview shown) => c.placeAt(
+        displayed: shown,
+        pixelX: 64,
+        pixelY: 64,
+        tileX: 2,
+        tileY: 2,
+      );
       final terrain = f.terrainEditingController;
       expect(terrain.selectCatalogTile(16), isTrue);
       expect(terrain.beginBrushStroke(), isTrue);
@@ -905,9 +1055,20 @@ void main() {
       expect(terrain.commitBrushStroke(), isTrue);
       c.synchronizeSession(f.openMapController.state.session);
       expect(preview(), ObjectPlacementDiagnosticCodes.unitTerrainUnavailable);
+      final denied = c.inspectPlacement(64, 64);
+      expect(denied.documentRevision, greaterThan(allowed.documentRevision));
+      expect(
+        click(allowed).issueCode,
+        ObjectPlacementDiagnosticCodes.unitTerrainUnavailable,
+      );
       expect(terrain.undo(), isTrue);
       c.synchronizeSession(f.openMapController.state.session);
       expect(preview(), isNull);
+      expect(
+        click(denied).issueCode,
+        PlacementCatalogDiagnosticCodes.previewChanged,
+      );
+      expect(c.state.selection, same(allowed.selection));
       expect(terrain.redo(), isTrue);
       expect(preview(), ObjectPlacementDiagnosticCodes.unitTerrainUnavailable);
       expect(gateway.calls, 1);
@@ -1055,6 +1216,8 @@ void main() {
       expect(await c.loadCollisionMetadata(), isTrue);
       expect(gateway.metadataRequests, 1);
       final before = f.openMapController.state.session!;
+      final empty = c.inspectPlacement(64, 64);
+      expect(empty.footprint, (left: 64, top: 64, right: 64, bottom: 64));
       expect(c.previewAt(pixelX: 64, pixelY: 64, tileX: 2, tileY: 2), isNull);
       expect(f.openMapController.state.session, same(before));
       expect(
@@ -1067,7 +1230,15 @@ void main() {
         ObjectPlacementDiagnosticCodes.unitOverlap,
       );
       expect(
-        c.placeAt(pixelX: 64, pixelY: 64, tileX: 2, tileY: 2).issueCode,
+        c
+            .placeAt(
+              displayed: empty,
+              pixelX: 64,
+              pixelY: 64,
+              tileX: 2,
+              tileY: 2,
+            )
+            .issueCode,
         ObjectPlacementDiagnosticCodes.unitOverlap,
       );
       expect(f.openMapController.state.session, same(placed));
@@ -2979,7 +3150,12 @@ void main() {
     expect(fixture.controller.state.isPlacementActive, isTrue);
     expect(fixture.controller.state.recentKeys, [entry.key]);
 
+    final shown = fixture.controller.inspectPlacement(112, 80);
+    expect(shown.source, isNotNull);
+    expect(shown.point, (x: 96, y: 80));
+    expect(shown.footprint, (left: 64, top: 64, right: 127, bottom: 95));
     final result = fixture.controller.placeAt(
+      displayed: shown,
       pixelX: 3 * 32 + 16,
       pixelY: 2 * 32 + 16,
       tileX: 3,
@@ -2988,6 +3164,8 @@ void main() {
 
     expect(result.isPlaced, isTrue);
     final session = fixture.openMapController.state.session!;
+    final placed = session.objectViews.doodadSections.single.doodads.last;
+    expect((placed.x, placed.y), (shown.point.x, shown.point.y));
     expect(
       session.objectViews.doodadSections.single.doodads.last.doodadType,
       7,

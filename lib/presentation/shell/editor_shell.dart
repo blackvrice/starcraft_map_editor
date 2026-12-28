@@ -3254,10 +3254,12 @@ class _OpenedMapWorkspace extends StatelessWidget {
                       onSelectionRequested:
                           editingState.tool == TerrainEditingTool.select
                           ? (request) {
-                              if (placementCatalogController
-                                  .state
-                                  .isPlacementActive) {
+                              if (request.placement != null ||
+                                  placementCatalogController
+                                      .state
+                                      .isPlacementActive) {
                                 placementCatalogController.placeAt(
+                                  displayed: request.placement,
                                   pixelX: request.coordinate.pixelX,
                                   pixelY: request.coordinate.pixelY,
                                   tileX: request.coordinate.tileX,
@@ -3383,8 +3385,7 @@ MapCanvasPlacementGhost? _placementGhostFor(
     pointAt: recipe == null ? catalog.resolvePoint : null,
     pointWidthPixels: buildingBox?.width ?? 32,
     pointHeightPixels: buildingBox?.height ?? 32,
-    issueCodeAtPixel: (x, y) =>
-        catalog.previewAt(pixelX: x, pixelY: y, tileX: x ~/ 32, tileY: y ~/ 32),
+    inspectPlacement: catalog.inspectPlacement,
     issueText: (code) => placementFailureText(l10n, code),
   );
 }

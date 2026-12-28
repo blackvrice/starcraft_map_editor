@@ -44,12 +44,29 @@ abstract final class PlacementCatalogDiagnosticCodes {
   static const loadersUnavailable = 'PLACEMENT_CATALOG_LOADERS_UNAVAILABLE';
   static const noOpenMap = 'PLACEMENT_CATALOG_NO_OPEN_MAP';
   static const unsupportedSelection = 'PLACEMENT_CATALOG_UNSUPPORTED_SELECTION';
+  static const previewChanged = 'PLACEMENT_CATALOG_PREVIEW_CHANGED';
   static const inconsistentPage = 'PLACEMENT_CATALOG_INCONSISTENT_PAGE';
 }
+
+/// Version information reported by the page that supplied the selection.
+typedef PlacementDataSource = ({
+  String? product,
+  int? build,
+  String? helperVersion,
+  String? cascLibRevision,
+});
+
+PlacementDataSource _sourceOf(StarCraftPlacementCatalogPage page) => (
+  product: page.storageProduct,
+  build: page.storageBuildNumber,
+  helperVersion: page.helperVersion,
+  cascLibRevision: page.cascLibRevision,
+);
 
 /// One catalog row with the thumbnail the loaders produced for it.
 final class PlacementCatalogItem {
   PlacementCatalogItem({
+    this.source,
     required this.entry,
     this.thumbnailRgba,
     this.thumbnailWidth = 0,
@@ -59,6 +76,7 @@ final class PlacementCatalogItem {
   });
 
   final StarCraftPlacementCatalogEntry entry;
+  final PlacementDataSource? source;
   final Uint8List? thumbnailRgba;
   final int thumbnailWidth;
   final int thumbnailHeight;
@@ -94,9 +112,43 @@ final class PlacementCatalogItem {
       terms.every((term) => term.isEmpty || _searchable.contains(term));
 }
 
+/// Immutable result for one rendered cursor position. Pixel bounds are inclusive.
+/// A null footprint means that no verified geometry is available.
+final class CatalogPlacementPreview {
+  const CatalogPlacementPreview._(
+    this._map, {
+    required this.input,
+    required this.point,
+    required this.footprint,
+    required this.selection,
+    required this.owner,
+    required this.documentRevision,
+    required this.terrainRevision,
+    required this.creepRevision,
+    required this.issueCode,
+  });
+
+  final ({int x, int y}) input, point;
+  final ({int left, int top, int right, int bottom})? footprint;
+  final PlacementSelection? selection;
+  PlacementDataSource? get source => selection?.source;
+  final int owner, documentRevision;
+  final String? terrainRevision, creepRevision, issueCode;
+  final Object? _map;
+
+  bool _matches(CatalogPlacementPreview other) =>
+      identical(_map, other._map) &&
+      identical(selection, other.selection) &&
+      owner == other.owner &&
+      point == other.point &&
+      footprint == other.footprint &&
+      issueCode == other.issueCode;
+}
+
 /// What the canvas will place on the next confirmed click.
 final class PlacementSelection {
   PlacementSelection({
+    this.source,
     required this.kind,
     required this.key,
     required this.displayName,
@@ -110,6 +162,7 @@ final class PlacementSelection {
   final String displayName;
   final DoodadPlacementRecipe? doodadRecipe;
   final UnitPlacementCapability? unitCapability;
+  final PlacementDataSource? source;
   final (String?, int?, String?, String?)? unitSourceIdentity;
 
   /// A Tile selection becomes the terrain brush value instead of a canvas
@@ -242,6 +295,7 @@ class PlacementCatalogController {
     _powerSession = openMapController.state.session;
     _powerSessionSubscription = openMapController.changes.listen((state) {
       if (!identical(_powerSession, state.session)) {
+        _documentRevision++;
         _powerSession = state.session;
         _invalidateDoodadRecipes();
         _invalidatePowerState();
@@ -434,6 +488,7 @@ class PlacementCatalogController {
   UnitResourceDistanceCatalog? _resourceDistanceCatalog;
   UnitPowerCatalog? _powerCatalog;
   OpenedMapSession? _powerSession;
+  int _documentRevision = 0;
   late final StreamSubscription<OpenMapState> _powerSessionSubscription;
   late final StreamSubscription<void> _powerHistorySubscription;
   int _powerDocumentRevision = 0;
@@ -695,6 +750,7 @@ class PlacementCatalogController {
   void synchronizeSession(OpenedMapSession? session) {
     if (_disposed) return;
     if (!identical(_powerSession, session)) {
+      _documentRevision++;
       _powerSession = session;
       _invalidateDoodadRecipes();
       _invalidatePowerState();
@@ -1001,6 +1057,7 @@ class PlacementCatalogController {
       _copy(
         previewKey: key,
         selection: PlacementSelection(
+          source: item.source,
           kind: item.key.kind,
           key: item.key,
           displayName: item.displayName,
@@ -1908,6 +1965,65 @@ class PlacementCatalogController {
     return isPointSnapActive ? _state.pointSnap.resolve(x, y) : (x: x, y: y);
   }
 
+  CatalogPlacementPreview inspectPlacement(int x, int y) {
+    final selection = _state.selection;
+    final recipe = selection?.doodadRecipe;
+    final capability = selection?.kind == StarCraftPlacementKind.unit
+        ? selection?.unitCapability
+        : null;
+    final box = isBuildingTileAlignmentActive ? capability?.placementBox : null;
+    final point = recipe == null
+        ? resolvePoint(x, y)
+        : (
+            x: (x ~/ 32 - recipe.width ~/ 2) * 32 + recipe.centerOffsetX,
+            y: (y ~/ 32 - recipe.height ~/ 2) * 32 + recipe.centerOffsetY,
+          );
+    final collision = capability?.collisionProfile?.boundsAt(point.x, point.y);
+    final width = recipe == null ? box?.width : recipe.width * 32;
+    final height = recipe == null ? box?.height : recipe.height * 32;
+    return CatalogPlacementPreview._(
+      openMapController.state.session?.extractedMap,
+      input: (x: x, y: y),
+      point: point,
+      footprint: width != null && height != null
+          ? (
+              left: point.x - width ~/ 2,
+              top: point.y - height ~/ 2,
+              right: point.x + width ~/ 2 - 1,
+              bottom: point.y + height ~/ 2 - 1,
+            )
+          : collision == null
+          ? null
+          : (
+              left: collision.left,
+              top: collision.top,
+              right: collision.right,
+              bottom: collision.bottom,
+            ),
+      selection: selection,
+      owner: _state.owner,
+      documentRevision: _documentRevision,
+      terrainRevision:
+          capability != null &&
+              _state.checkUnitTerrain &&
+              _currentTerrainPlacement != null
+          ? _terrainPlacementSource?.revision
+          : null,
+      creepRevision:
+          capability != null &&
+              _state.checkCreep &&
+              _currentCreepCoverage != null
+          ? _creepStateSnapshot?.revision
+          : null,
+      issueCode: previewAt(
+        pixelX: x,
+        pixelY: y,
+        tileX: x ~/ 32,
+        tileY: y ~/ 32,
+      ),
+    );
+  }
+
   /// Validates both the input and aligned output; never clamps at map edges.
   String? previewAt({
     required int pixelX,
@@ -2011,6 +2127,7 @@ class PlacementCatalogController {
   ///
   /// Tiles never reach this path: they are painted by the terrain brush.
   ObjectPlacementResult placeAt({
+    CatalogPlacementPreview? displayed,
     required int pixelX,
     required int pixelY,
     required int tileX,
@@ -2021,6 +2138,22 @@ class PlacementCatalogController {
       return ObjectPlacementResult.refused(
         PlacementCatalogDiagnosticCodes.unsupportedSelection,
       );
+    }
+    // Always re-evaluate against current layers, document and asset snapshots.
+    // A different pixel can be a fresh click without an intervening hover.
+    if (displayed != null && displayed.input == (x: pixelX, y: pixelY)) {
+      tileX = pixelX ~/ 32;
+      tileY = pixelY ~/ 32;
+      final current = inspectPlacement(pixelX, pixelY);
+      final issue =
+          current.issueCode ??
+          (current._matches(displayed)
+              ? null
+              : PlacementCatalogDiagnosticCodes.previewChanged);
+      if (issue != null) {
+        _emit(_copy(lastPlacementIssueCode: issue));
+        return ObjectPlacementResult.refused(issue);
+      }
     }
     if (isPointSnapActive) {
       final inputIssue = _previewAt(
@@ -2260,6 +2393,7 @@ class PlacementCatalogController {
             thumbnailWidth: batch.thumbnails[entry.key]?.width ?? 0,
             thumbnailHeight: batch.thumbnails[entry.key]?.height ?? 0,
             thumbnailIssueCode: batch.previewIssues[entry.key],
+            source: _sourceOf(batch.page),
           ),
       ];
       previewDiagnostics = batch.previewDiagnostics;
@@ -2277,7 +2411,11 @@ class PlacementCatalogController {
       totalEntries = batch.page.totalEntries;
       loaded = [
         for (final entry in batch.page.entries)
-          _objectCatalogItem(entry, batch.thumbnails[entry.key]),
+          _objectCatalogItem(
+            entry,
+            batch.thumbnails[entry.key],
+            source: _sourceOf(batch.page),
+          ),
       ];
       if (kind == StarCraftPlacementKind.unit && diagnostics.isEmpty) {
         final identity = (
@@ -2353,9 +2491,12 @@ class PlacementCatalogController {
 
   PlacementCatalogItem _objectCatalogItem(
     StarCraftPlacementCatalogEntry entry,
-    ObjectPlacementCatalogThumbnail? thumbnail,
-  ) {
-    if (thumbnail == null) return PlacementCatalogItem(entry: entry);
+    ObjectPlacementCatalogThumbnail? thumbnail, {
+    PlacementDataSource? source,
+  }) {
+    if (thumbnail == null) {
+      return PlacementCatalogItem(entry: entry, source: source);
+    }
     final pixels = CatalogThumbnailPixels.fromRgba(
       thumbnail.rgbaBytes,
       thumbnail.width,
@@ -2363,6 +2504,7 @@ class PlacementCatalogController {
     );
     return PlacementCatalogItem(
       entry: entry,
+      source: source,
       thumbnailRgba: pixels.rgba,
       thumbnailWidth: pixels.width,
       thumbnailHeight: pixels.height,

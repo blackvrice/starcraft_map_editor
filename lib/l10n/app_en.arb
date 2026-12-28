@@ -3878,6 +3878,7 @@
   "placementCapabilityMismatch": "The unit capability data does not match this ID. Reload the catalog before placing.",
   "placementSpriteUnitUnsupported": "This unit-sprite type is not supported for standalone placement.",
   "placementNoSelection": "Select and confirm a supported object before placing it.",
+  "placementPreviewChanged": "Placement changed. Check the preview and click again.",
   "placementGrid": "Grid",
   "placementGridAuto": "Auto",
   "placementGridHidden": "Grid off",

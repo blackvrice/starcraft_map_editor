@@ -11445,6 +11445,12 @@ abstract class AppLocalizations {
   /// **'Select and confirm a supported object before placing it.'**
   String get placementNoSelection;
 
+  /// No description provided for @placementPreviewChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Placement changed. Check the preview and click again.'**
+  String get placementPreviewChanged;
+
   /// No description provided for @placementGrid.
   ///
   /// In en, this message translates to:
