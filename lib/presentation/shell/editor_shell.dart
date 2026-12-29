@@ -154,6 +154,7 @@ class EditorShell extends StatefulWidget {
 }
 
 class _EditorShellState extends State<EditorShell> with WidgetsBindingObserver {
+  final _shellFocus = FocusNode(debugLabel: 'Editor shortcuts');
   late Future<List<RecentProject>> _recentProjects;
   late StreamSubscription<OpenMapState> _openMapSubscription;
   late StreamSubscription<SaveMapState> _saveMapSubscription;
@@ -465,6 +466,15 @@ class _EditorShellState extends State<EditorShell> with WidgetsBindingObserver {
     super.didUpdateWidget(oldWidget);
     if (!oldWidget.isDocumentActive && widget.isDocumentActive) {
       _recentProjects = widget.recentProjectsService.load();
+      // ExcludeFocus drops the old tab's focus. Autofocus only runs on mount.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            widget.isDocumentActive &&
+            !_shellFocus.hasFocus &&
+            ModalRoute.isCurrentOf(context) == true) {
+          _shellFocus.requestFocus();
+        }
+      });
     }
     if (oldWidget.openMapController != widget.openMapController ||
         oldWidget.mapLayerController != widget.mapLayerController) {
@@ -765,6 +775,7 @@ class _EditorShellState extends State<EditorShell> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _shellFocus.dispose();
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_autosaveSubscription?.cancel());
     unawaited(_basicEditing.dispose());
@@ -1118,6 +1129,16 @@ class _EditorShellState extends State<EditorShell> with WidgetsBindingObserver {
         widget.openMapController.state.session != null) {
       shortcuts[const SingleActivator(LogicalKeyboardKey.keyF, control: true)] =
           _openSelectionNavigation;
+      shortcuts[const SingleActivator(LogicalKeyboardKey.f6)] = () {
+        if (!widget.isDocumentActive) return;
+        for (final node
+            in _shellFocus.descendants.whereType<MapCanvasFocusNode>()) {
+          if (node.canRequestFocus) {
+            node.requestFocus();
+            break;
+          }
+        }
+      };
       shortcuts[const SingleActivator(
         LogicalKeyboardKey.keyG,
         control: true,
@@ -1179,6 +1200,7 @@ class _EditorShellState extends State<EditorShell> with WidgetsBindingObserver {
     return CallbackShortcuts(
       bindings: shortcuts,
       child: Focus(
+        focusNode: _shellFocus,
         autofocus: true,
         child: Scaffold(
           key: const Key('editor-shell'),
@@ -3721,21 +3743,27 @@ class _TerrainEditingToolbar extends StatelessWidget {
       runSpacing: 7,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        _TerrainToolButton(
-          key: const Key('terrain-tool-select'),
-          label: l10n.terrainToolSelect,
-          icon: Icons.colorize_rounded,
-          selected: state.tool == TerrainEditingTool.select,
-          enabled: canSelectTiles,
-          onPressed: () => onToolSelected(TerrainEditingTool.select),
+        Tooltip(
+          message: l10n.terrainKeyboardHelp,
+          child: _TerrainToolButton(
+            key: const Key('terrain-tool-select'),
+            label: l10n.terrainToolSelect,
+            icon: Icons.colorize_rounded,
+            selected: state.tool == TerrainEditingTool.select,
+            enabled: canSelectTiles,
+            onPressed: () => onToolSelected(TerrainEditingTool.select),
+          ),
         ),
-        _TerrainToolButton(
-          key: const Key('terrain-tool-brush'),
-          label: l10n.terrainToolBrush,
-          icon: Icons.brush_rounded,
-          selected: state.tool == TerrainEditingTool.brush,
-          enabled: canEditTerrain && hasSelectedTile,
-          onPressed: () => onToolSelected(TerrainEditingTool.brush),
+        Tooltip(
+          message: l10n.terrainKeyboardHelp,
+          child: _TerrainToolButton(
+            key: const Key('terrain-tool-brush'),
+            label: l10n.terrainToolBrush,
+            icon: Icons.brush_rounded,
+            selected: state.tool == TerrainEditingTool.brush,
+            enabled: canEditTerrain && hasSelectedTile,
+            onPressed: () => onToolSelected(TerrainEditingTool.brush),
+          ),
         ),
         _TerrainToolButton(
           key: const Key('terrain-tool-rectangle'),

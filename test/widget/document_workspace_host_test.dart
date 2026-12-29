@@ -1,5 +1,6 @@
 import 'dart:ui' show AppExitResponse;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:starcraft_map_editor/app/app.dart';
 import 'package:starcraft_map_editor/app/document_workspace_host.dart';
@@ -19,6 +20,79 @@ Future<void> _dispose(WidgetTester tester, MultiMapFixture f) async {
 }
 
 void main() {
+  testWidgets('keyboard creates a map, focuses its canvas and selects a tile', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final f = MultiMapFixture(), a = f.workspace.addEmpty();
+    addTearDown(() => _dispose(tester, f));
+    await f.settings.writeString('starcraftInstallationPath', r'C:\SC');
+    await tester.pumpWidget(
+      StarCraftMapEditorApp(dependencies: a.value, workspace: f.workspace),
+    );
+    await f.assets.load();
+    await tester.pumpAndSettle();
+    Future<void> press(LogicalKeyboardKey key, {bool ctrl = false}) async {
+      if (ctrl) await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(key);
+      if (ctrl) await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+    }
+
+    await press(LogicalKeyboardKey.keyN, ctrl: true);
+    expect(find.byKey(const Key('new-map-title')), findsOneWidget);
+    expect(tester.testTextInput.isVisible, isTrue);
+    tester.testTextInput.enterText('키보드 지도');
+    await tester.pump();
+    await press(LogicalKeyboardKey.enter, ctrl: true);
+    expect(f.workspace.documents, hasLength(1));
+    bool tileFocused() {
+      final key = FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<InkWell>()
+          ?.key;
+      return key is ValueKey<String> && key.value.startsWith('new-map-tile-');
+    }
+
+    for (var i = 0; i < 60 && !tileFocused(); i++) {
+      await press(LogicalKeyboardKey.tab);
+    }
+    expect(
+      tileFocused(),
+      isTrue,
+      reason: FocusManager.instance.primaryFocus.toString(),
+    );
+    await press(LogicalKeyboardKey.enter);
+    await press(LogicalKeyboardKey.enter, ctrl: true);
+    expect(f.workspace.documents, hasLength(2));
+    final doc = f.workspace.active!;
+    expect(doc.maps.state.session, isNotNull);
+    await press(LogicalKeyboardKey.f6);
+    expect(find.byKey(const Key('map-canvas-focus')), findsOneWidget);
+    await press(LogicalKeyboardKey.keyV);
+    await press(LogicalKeyboardKey.home, ctrl: true);
+    await press(LogicalKeyboardKey.arrowRight, ctrl: true);
+    expect(find.byKey(const Key('map-keyboard-tile')), findsOneWidget);
+    await press(LogicalKeyboardKey.enter);
+    expect(doc.value.terrainEditingController.state.selectedTile, isNotNull);
+    await press(LogicalKeyboardKey.keyW, ctrl: true);
+    bool closeFocused() =>
+        FocusManager.instance.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<TextButton>()
+            ?.key ==
+        const Key('workspace-close-discard');
+    for (var i = 0; i < 4 && !closeFocused(); i++) {
+      await press(LogicalKeyboardKey.tab);
+    }
+    expect(closeFocused(), isTrue);
+    await press(LogicalKeyboardKey.enter);
+    expect(f.workspace.documents, hasLength(1));
+    await press(LogicalKeyboardKey.keyN, ctrl: true);
+    expect(find.byKey(const Key('create-new-map')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets(
     'switching and closing an earlier map retain B canvas identity and unapplied settings draft',
     (tester) async {

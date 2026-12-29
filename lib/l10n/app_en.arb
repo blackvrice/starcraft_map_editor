@@ -484,6 +484,7 @@
     }
   },
   "terrainToolSelect": "Select tile",
+  "terrainKeyboardHelp": "F6 focus canvas · Ctrl+Home center · Ctrl+arrows move one tile · V select / B brush · Enter apply · Esc hide cursor",
   "terrainToolBrush": "Brush",
   "terrainToolRectangle": "Rectangle",
   "terrainScope": "MTXM only · TILE/ISOM preserved",

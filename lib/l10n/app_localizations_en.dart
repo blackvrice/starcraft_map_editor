@@ -1074,6 +1074,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get terrainToolSelect => 'Select tile';
 
   @override
+  String get terrainKeyboardHelp =>
+      'F6 focus canvas · Ctrl+Home center · Ctrl+arrows move one tile · V select / B brush · Enter apply · Esc hide cursor';
+
+  @override
   String get terrainToolBrush => 'Brush';
 
   @override

@@ -67,6 +67,10 @@ final class MapCanvasPaintMetrics {
   int get visitedObjectCount => paintedObjectCount + culledObjectCount;
 }
 
+final class MapCanvasFocusNode extends FocusNode {
+  MapCanvasFocusNode() : super(debugLabel: 'Map canvas');
+}
+
 class MapCanvas extends StatefulWidget {
   const MapCanvas({
     required this.mapWidth,
@@ -162,7 +166,8 @@ class _MapCanvasState extends State<MapCanvas> {
   static const _maximumZoom = 32.0;
   static const _zoomStep = 1.25;
 
-  final FocusNode _focusNode = FocusNode(debugLabel: 'Map canvas');
+  final _focusNode = MapCanvasFocusNode();
+  TerrainTileCoordinate? _keyboardTile;
 
   double _zoom = 1;
   Offset _requestedPan = Offset.zero;
@@ -198,6 +203,7 @@ class _MapCanvasState extends State<MapCanvas> {
       _cancelEditGesture(notify: false);
       _activePanPointer = null;
     }
+    if (widget.isObjectPlacementActive) _keyboardTile = null;
   }
 
   @override
@@ -311,7 +317,9 @@ class _MapCanvasState extends State<MapCanvas> {
 
           return Focus(
             focusNode: _focusNode,
-            onFocusChange: (_) => setState(() {}),
+            onFocusChange: (focused) => setState(() {
+              if (!focused) _keyboardTile = null;
+            }),
             onKeyEvent: (node, event) => _handleKeyEvent(node, event, layout),
             child: MouseRegion(
               cursor: _cursor,
@@ -568,6 +576,10 @@ class _MapCanvasState extends State<MapCanvas> {
                           ),
                         ),
                       ),
+                      if (_focusNode.hasPrimaryFocus &&
+                          _keyboardTile != null &&
+                          !widget.isObjectPlacementActive)
+                        _cursorOverlay(layout, _keyboardTile!),
                       if (_focusNode.hasPrimaryFocus)
                         Positioned.fill(
                           child: IgnorePointer(
@@ -702,6 +714,7 @@ class _MapCanvasState extends State<MapCanvas> {
 
     setState(() {
       _zoom = zoom;
+      _keyboardTile = null;
       _requestedPan = Offset(
         focalPoint.dx - tileX * tileExtent - centeredLeft,
         focalPoint.dy - tileY * tileExtent - centeredTop,
@@ -753,6 +766,7 @@ class _MapCanvasState extends State<MapCanvas> {
       return;
     }
     _focusNode.requestFocus();
+    _keyboardTile = null;
     _updatePointerPosition(event.localPosition);
 
     if (event.buttons & kSecondaryMouseButton != 0) {
@@ -988,12 +1002,136 @@ class _MapCanvasState extends State<MapCanvas> {
     _cancelEditGesture(pointerPosition: event.localPosition);
   }
 
+  Widget _cursorOverlay(MapCanvasLayout layout, TerrainTileCoordinate tile) {
+    final extent = layout.tileExtent;
+    return Positioned(
+      left: layout.mapRect.left + tile.x * extent,
+      top: layout.mapRect.top + tile.y * extent,
+      width: extent,
+      height: extent,
+      child: IgnorePointer(
+        child: Semantics(
+          liveRegion: true,
+          label: 'X ${tile.x}, Y ${tile.y}',
+          child: DecoratedBox(
+            key: const Key('map-keyboard-tile'),
+            decoration: BoxDecoration(
+              border: Border.all(color: Colors.yellow, width: 2),
+              boxShadow: const [
+                BoxShadow(
+                  color: Colors.black,
+                  spreadRadius: 1,
+                  blurStyle: BlurStyle.outer,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  bool _moveTile(LogicalKeyboardKey key, MapCanvasLayout layout) {
+    final delta = switch (key) {
+      LogicalKeyboardKey.arrowLeft => (-1, 0),
+      LogicalKeyboardKey.arrowRight => (1, 0),
+      LogicalKeyboardKey.arrowUp => (0, -1),
+      LogicalKeyboardKey.arrowDown => (0, 1),
+      LogicalKeyboardKey.home => (0, 0),
+      _ => null,
+    };
+    if (delta == null) return false;
+    final center = layout.coordinateAt(layout.viewportSize.center(Offset.zero));
+    if (center == null) return false;
+    final previous = key == LogicalKeyboardKey.home ? null : _keyboardTile;
+    final tile = TerrainTileCoordinate(
+      x: ((previous?.x ?? center.tileX) + delta.$1).clamp(
+        0,
+        widget.mapWidth - 1,
+      ),
+      y: ((previous?.y ?? center.tileY) + delta.$2).clamp(
+        0,
+        widget.mapHeight - 1,
+      ),
+    );
+    final extent = layout.tileExtent;
+    final left = layout.mapRect.left + tile.x * extent;
+    final top = layout.mapRect.top + tile.y * extent;
+    double adjust(double start, double limit) =>
+        start < 0 ? -start : math.min(0, limit - start - extent);
+    setState(() {
+      _keyboardTile = tile;
+      _requestedPan =
+          layout.panOffset +
+          Offset(
+            adjust(left, layout.viewportSize.width),
+            adjust(top, layout.viewportSize.height),
+          );
+    });
+    return true;
+  }
+
+  bool _applyTile(TerrainTileCoordinate tile) {
+    if (widget.editingTool == TerrainEditingTool.brush) {
+      final paint = widget.onBrushStroke;
+      if (paint == null) return false;
+      widget.onBrushStrokeStarted?.call();
+      try {
+        paint([tile]);
+        widget.onBrushStrokeEnded?.call();
+      } catch (_) {
+        widget.onBrushStrokeCancelled?.call();
+        rethrow;
+      }
+      return true;
+    }
+    if (widget.editingTool != TerrainEditingTool.select) return false;
+    final point = MapCanvasPointerCoordinate(
+      tileX: tile.x,
+      tileY: tile.y,
+      pixelX: tile.x * 32 + 16,
+      pixelY: tile.y * 32 + 16,
+    );
+    widget.onSelectionRequested?.call(
+      MapCanvasSelectionRequest(coordinate: point, additive: false),
+    );
+    widget.onCanvasSelected?.call(point);
+    widget.onTileSelected?.call(tile);
+    return true;
+  }
+
   KeyEventResult _handleKeyEvent(
     FocusNode node,
     KeyEvent event,
     MapCanvasLayout layout,
   ) {
     final keyboard = HardwareKeyboard.instance;
+    if (node.hasPrimaryFocus &&
+        _activeEditPointer == null &&
+        _activePanPointer == null &&
+        !widget.isObjectPlacementActive &&
+        !keyboard.isAltPressed &&
+        !keyboard.isMetaPressed &&
+        !keyboard.isShiftPressed &&
+        (event is KeyDownEvent || event is KeyRepeatEvent)) {
+      if (keyboard.isControlPressed && _moveTile(event.logicalKey, layout)) {
+        return KeyEventResult.handled;
+      }
+      final tile = _keyboardTile;
+      if (tile != null &&
+          !keyboard.isControlPressed &&
+          event.logicalKey == LogicalKeyboardKey.escape) {
+        setState(() => _keyboardTile = null);
+        return KeyEventResult.handled;
+      }
+      if (!keyboard.isControlPressed &&
+          tile != null &&
+          event is KeyDownEvent &&
+          event.logicalKey == LogicalKeyboardKey.enter &&
+          _applyTile(tile)) {
+        return KeyEventResult.handled;
+      }
+    }
     if (node.hasPrimaryFocus &&
         (event is KeyDownEvent || event is KeyRepeatEvent) &&
         _activeEditPointer == null &&
@@ -1012,7 +1150,10 @@ class _MapCanvasState extends State<MapCanvas> {
         _ => null,
       };
       if (shift != null && _zoom > 1) {
-        setState(() => _requestedPan = layout.panOffset + shift);
+        setState(() {
+          _keyboardTile = null;
+          _requestedPan = layout.panOffset + shift;
+        });
         return KeyEventResult.handled;
       }
       if (key == LogicalKeyboardKey.home) {
@@ -1133,6 +1274,7 @@ class _MapCanvasState extends State<MapCanvas> {
 
   void _resetCamera({bool notify = true}) {
     void reset() {
+      _keyboardTile = null;
       _zoom = 1;
       _requestedPan = Offset.zero;
       _pointerPosition = null;
@@ -1160,6 +1302,7 @@ class _MapCanvasState extends State<MapCanvas> {
     int bottom, {
     required bool fit,
   }) {
+    _keyboardTile = null;
     _cancelEditGesture(notify: false);
     _activePanPointer = null;
     if (fit) {

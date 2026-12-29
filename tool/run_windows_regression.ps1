@@ -1,3 +1,4 @@
+param([string]$KeyboardAssets)
 $ErrorActionPreference='Stop'
 Push-Location (Split-Path $PSScriptRoot -Parent)
 $oldHelper=$env:MAP_ARCHIVE_HELPER_PATH
@@ -16,7 +17,7 @@ try {
     if ($LASTEXITCODE) {throw 'Map fixture tests failed'}
     $profilePath="$($folder.FullName)/profile"
     New-Item -ItemType Directory -Path $profilePath | Out-Null
-    $app=Start-Process -FilePath (Join-Path $runner 'starcraft_map_editor.exe') -WindowStyle Hidden -PassThru -Environment @{LOCALAPPDATA=$profilePath; M8_MAPS=$folder.FullName}
+    $app=Start-Process -FilePath (Join-Path $runner 'starcraft_map_editor.exe') -WindowStyle Hidden -PassThru -Environment @{LOCALAPPDATA=$profilePath; M8_MAPS=$folder.FullName; M8_KEYBOARD_ASSETS=$KeyboardAssets}
     if(!$app.WaitForExit(180000)){
         Stop-Process -InputObject $app
         throw 'Workspace timeout'

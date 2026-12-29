@@ -1052,6 +1052,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get terrainToolSelect => '타일 선택';
 
   @override
+  String get terrainKeyboardHelp =>
+      'F6 캔버스 · Ctrl+Home 가운데 · Ctrl+방향키 한 칸 이동 · V 선택 / B 브러시 · Enter 적용 · Esc 커서 닫기';
+
+  @override
   String get terrainToolBrush => '브러시';
 
   @override

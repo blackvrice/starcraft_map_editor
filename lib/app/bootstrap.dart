@@ -55,6 +55,7 @@ import '../infrastructure/filesystem/local_map_file_fingerprint_gateway.dart';
 import '../infrastructure/filesystem/local_map_save_file_gateway.dart';
 import '../infrastructure/filesystem/method_channel_directory_picker.dart';
 import '../infrastructure/filesystem/method_channel_map_file_picker.dart';
+import '../application/ports/map_file_picker.dart';
 import '../infrastructure/settings/json_file_settings_store.dart';
 import '../application/terrain/terrain_brush_library.dart';
 import '../infrastructure/filesystem/local_terrain_brush_store.dart';
@@ -64,7 +65,9 @@ import 'app.dart';
 import '../application/documents/document_workspace_controller.dart';
 import '../application/eud/reserved_eud_build_gateway.dart';
 
-void bootstrap() {
+void bootstrap({
+  MapFilePicker filePicker = const MethodChannelMapFilePicker(),
+}) {
   WidgetsFlutterBinding.ensureInitialized();
   if (kReleaseMode && Platform.isWindows) {
     final root = Platform.environment['LOCALAPPDATA'];
@@ -109,7 +112,6 @@ void bootstrap() {
         directoryPicker: const MethodChannelDirectoryPicker(),
         inspector: ProcessStarCraftDataAssetInspector.bundled(),
       );
-  const filePicker = MethodChannelMapFilePicker();
   final saveFiles = LocalMapSaveFileGateway();
   final recoveryStore = LocalRecoveryStore.forCurrentUser();
   final observations = LocalAcceptanceStore.forCurrentUser();

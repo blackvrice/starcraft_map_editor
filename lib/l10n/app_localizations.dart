@@ -2006,6 +2006,12 @@ abstract class AppLocalizations {
   /// **'Select tile'**
   String get terrainToolSelect;
 
+  /// No description provided for @terrainKeyboardHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'F6 focus canvas · Ctrl+Home center · Ctrl+arrows move one tile · V select / B brush · Enter apply · Esc hide cursor'**
+  String get terrainKeyboardHelp;
+
   /// No description provided for @terrainToolBrush.
   ///
   /// In en, this message translates to:

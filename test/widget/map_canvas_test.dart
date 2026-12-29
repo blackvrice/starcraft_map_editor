@@ -17,6 +17,56 @@ import 'package:starcraft_map_editor/presentation/map_canvas/terrain_tile_textur
 
 void main() {
   testWidgets(
+    'keyboard brush clamps to map, ignores held Enter and cancels cursor during placement',
+    (tester) async {
+      final events = <String>[];
+      Widget canvas({bool placing = false}) => MaterialApp(
+        home: MapCanvas(
+          mapWidth: 2,
+          mapHeight: 2,
+          rawTileValues: const [1, 2, 3, 4],
+          editingTool: TerrainEditingTool.brush,
+          isObjectPlacementActive: placing,
+          onBrushStrokeStarted: () => events.add('begin'),
+          onBrushStroke: (cells) =>
+              events.add('${cells.single.x},${cells.single.y}'),
+          onBrushStrokeEnded: () => events.add('end'),
+        ),
+      );
+      await tester.pumpWidget(canvas());
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('map-canvas-focus')), findsOneWidget);
+      Future<void> move() async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        for (final key in [
+          LogicalKeyboardKey.arrowUp,
+          LogicalKeyboardKey.arrowLeft,
+          LogicalKeyboardKey.arrowLeft,
+        ]) {
+          await tester.sendKeyEvent(key);
+          await tester.pump();
+        }
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      }
+
+      await move();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+      expect(events, ['begin', '0,0', 'end']);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(find.byKey(const Key('map-keyboard-tile')), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await move();
+      await tester.pumpWidget(canvas(placing: true));
+      await move();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(events, hasLength(3));
+    },
+  );
+  testWidgets(
     'building ghost paints the verified box around an aligned center',
     (tester) async {
       final recorder = ui.PictureRecorder();

@@ -195,6 +195,19 @@ Windows x64 로컬 스모크(Flutter 3.47.5)는 Debug와 Release 빌드 후 각�
 
 ## Windows 편집 성능과 접근성
 
+### 키보드로 지형 한 칸 편집하기
+
+1. Ctrl+N으로 새 맵을 열고 제목을 입력한다. 시작 지형을 선택한 뒤
+   Ctrl+Enter로 만든다. 직접 타일을 고를 때는 Tab으로 이동하고 Enter로 선택한다.
+2. F6으로 캔버스에 포커스를 두고 V로 선택 도구를 켠다. Ctrl+Home으로
+   화면 중앙에 타일 커서를 놓고 Enter로 원본 타일을 선택한다.
+3. Ctrl+방향키로 대상 칸까지 이동한 뒤 B와 Enter로 칠한다. Esc로 커서를
+   숨기고 Ctrl+Z와 Ctrl+Y로 실행 취소와 다시 실행을 확인한다.
+4. Ctrl+Shift+S로 다른 이름으로 저장한다. Ctrl+W 후 Tab으로 닫기 동작을
+   선택하고 Enter로 확인한다. Ctrl+O로 저장본을 다시 열어 변경한 칸을 확인한다.
+
+### 화면 이동과 배율
+
 [Release 측정 절차와 결과](performance/WINDOWS_RELEASE_MAPS.md)는 합성 SCX의
 열기·저장·드래그·메모리를 다룬다. 실제 사용자의 대형 맵과 별도로 관리한다.
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../application/documents/new_map_controller.dart';
 import '../../application/terrain/tile_placement_catalog_loader.dart';
@@ -178,7 +179,7 @@ class _NewMapDialogState extends State<NewMapDialog> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final canCreate = !_loading && !_creating && _tile != null;
-    return Dialog(
+    final dialog = Dialog(
       clipBehavior: Clip.antiAlias,
       insetPadding: const EdgeInsets.all(24),
       child: ConstrainedBox(
@@ -311,7 +312,9 @@ class _NewMapDialogState extends State<NewMapDialog> {
                             ],
                             const SizedBox(width: 8),
                             Tooltip(
-                              message: canCreate ? '' : l10n.newMapTileRequired,
+                              message: canCreate
+                                  ? 'Ctrl+Enter'
+                                  : l10n.newMapTileRequired,
                               child: FilledButton.icon(
                                 key: const Key('create-new-map'),
                                 onPressed: canCreate ? _create : null,
@@ -330,6 +333,19 @@ class _NewMapDialogState extends State<NewMapDialog> {
           },
         ),
       ),
+    );
+    return CallbackShortcuts(
+      bindings: {
+        if (canCreate)
+          const SingleActivator(
+            LogicalKeyboardKey.enter,
+            control: true,
+            includeRepeats: false,
+          ): () {
+            if (!_loading && !_creating && _tile != null) _create();
+          },
+      },
+      child: dialog,
     );
   }
 
@@ -359,6 +375,7 @@ class _NewMapDialogState extends State<NewMapDialog> {
       children: [
         TextField(
           key: const Key('new-map-title'),
+          autofocus: true,
           controller: _title,
           enabled: !_creating,
           decoration: InputDecoration(labelText: l10n.newMapName),

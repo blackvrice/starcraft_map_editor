@@ -367,6 +367,7 @@
   "terrainUnsupportedSuffix": " · 미지원",
   "terrainFromSuffix": " · 위치 {x},{y}",
   "terrainToolSelect": "타일 선택",
+  "terrainKeyboardHelp": "F6 캔버스 · Ctrl+Home 가운데 · Ctrl+방향키 한 칸 이동 · V 선택 / B 브러시 · Enter 적용 · Esc 커서 닫기",
   "terrainToolBrush": "브러시",
   "terrainToolRectangle": "사각형",
   "terrainScope": "MTXM만 편집 · TILE/ISOM 보존",
