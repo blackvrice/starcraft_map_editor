@@ -1,5 +1,17 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dense_map_fixture.dart';
+import 'package:starcraft_map_editor/application/layers/map_layer_controller.dart';
+import 'package:starcraft_map_editor/application/objects/object_sprite_atlas_loader.dart';
+import 'package:starcraft_map_editor/application/ports/map_archive_gateway.dart';
+import 'package:starcraft_map_editor/application/settings/starcraft_data_asset_settings_controller.dart';
+import 'package:starcraft_map_editor/application/terrain/terrain_tile_atlas_loader.dart';
+import 'package:starcraft_map_editor/domain/chk/chk.dart';
+import 'package:starcraft_map_editor/infrastructure/assets/process_starcraft_data_asset_inspector.dart';
+import 'package:starcraft_map_editor/infrastructure/assets/process_starcraft_object_atlas_gateway.dart';
+import 'package:starcraft_map_editor/infrastructure/assets/process_starcraft_tile_atlas_gateway.dart';
+import 'package:starcraft_map_editor/presentation/map_canvas/object_sprite_texture_controller.dart';
+import 'package:starcraft_map_editor/presentation/map_canvas/terrain_tile_texture_controller.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -24,6 +36,58 @@ class _NoPicker implements MapFilePicker {
 }
 
 class _Document {
+  final layers = MapLayerController();
+  final terrain = TerrainTileTextureController(
+    loader: TerrainTileAtlasLoader(
+      gateway: ProcessStarCraftTileAtlasGateway.bundled(),
+    ),
+  );
+  final sprites = ObjectSpriteTextureController(
+    loader: ObjectSpriteAtlasLoader(
+      gateway: ProcessStarCraftObjectAtlasGateway.bundled(),
+    ),
+  );
+  MapLayerScene? scene;
+
+  Future<Map<String, Object>> loadAssets(String path) async {
+    final session = maps.state.session!;
+    final timer = Stopwatch()..start();
+    final inspection = await ProcessStarCraftDataAssetInspector.bundled()
+        .inspect(path);
+    if (!inspection.isReady) throw StateError('Installation inspection failed');
+    final state = StarCraftDataAssetSettingsState(
+      status: StarCraftDataAssetSettingsStatus.ready,
+      configuredPath: path,
+      inspection: inspection,
+    );
+    final inspectUs = timer.elapsedMicroseconds;
+    timer.reset();
+    scene = layers.sceneFor(session);
+    await terrain.synchronize(
+      metadataViews: session.metadataViews,
+      terrainViews: session.terrainViews,
+      assetState: state,
+    );
+    final tileUs = timer.elapsedMicroseconds;
+    timer.reset();
+    await sprites.synchronize(
+      metadataViews: session.metadataViews,
+      objectViews: session.objectViews,
+      assetState: state,
+    );
+    return {
+      'build': inspection.storageBuildNumber ?? 0,
+      'inspectUs': inspectUs,
+      'tileUs': tileUs,
+      'spriteUs': timer.elapsedMicroseconds,
+      'points': scene!.points.length,
+      'tiles': terrain.state.textures.length,
+      'sprites': sprites.state.textures.length,
+      'tileStatus': terrain.state.status.name,
+      'spriteStatus': sprites.state.status.name,
+    };
+  }
+
   final progress = OperationProgressController();
   final archive = ProcessMapArchiveGateway(
     helperExecutablePath:
@@ -55,6 +119,9 @@ class _Document {
   }
 
   Future<void> dispose() async {
+    terrain.dispose();
+    sprites.dispose();
+    await layers.dispose();
     await saves.dispose();
     await maps.dispose();
     await progress.dispose();
@@ -81,6 +148,9 @@ Future<Map<String, Object>> _drag(_Document doc, int size) async {
             mapWidth: size,
             mapHeight: size,
             rawTileValues: tiles,
+            layerScene: doc.scene,
+            terrainTextureState: doc.terrain.state,
+            objectSpriteTextureState: doc.sprites.state,
             onPaintMeasured: paints.add,
           ),
         ),
@@ -149,11 +219,17 @@ Future<Map<String, Object>> _drag(_Document doc, int size) async {
     ),
   );
   if (ranges.length < 2) throw StateError('No visible terrain movement');
+  final last = paints.last;
   return {
     'window': [viewport.width, viewport.height],
     'zoom': paints.last.zoom,
     'dragUs': times,
     'paintUs': paintTimes,
+    'textureTiles': last.textureTileCount,
+    'textureObjects': last.objectTextureCount,
+    'markers': last.objectMarkerCount,
+    'culled': last.culledObjectCount,
+    'fallback': last.fallbackTileCount + last.unsupportedTileCount,
   };
 }
 
@@ -163,6 +239,7 @@ Future<void> main() async {
   final path = Platform.environment['M8_REPORT'];
   final sizes = const {
     'small': [32],
+    'dense': [256],
     'large': [256],
     'multi': [32, 256, 32, 256],
   }[name];
@@ -188,6 +265,20 @@ Future<void> main() async {
     await _frame();
     for (final size in sizes.toSet()) {
       final seed = _Document();
+      if (name == 'dense') {
+        final result = await seed.archive.writeTemporary(
+          MapArchiveWriteRequest(
+            operationId: 'm8-dense',
+            sourcePath: null,
+            temporaryOutputPath: '${root.path}/$size.scx',
+            scenarioChkBytes: const RawChkEncoder().encode(denseMapFixture()),
+            timeout: const Duration(seconds: 30),
+          ),
+        );
+        if (!result.isSuccess) throw StateError('Seed archive failed');
+        await seed.dispose();
+        continue;
+      }
       seed.maps.createNew(
         NewMapOptions(
           width: size,
@@ -216,7 +307,18 @@ Future<void> main() async {
       if (doc.maps.state.session == null) throw StateError('Open failed');
     }
     report['openUs'] = open.elapsedMicroseconds;
+    if (name == 'dense') {
+      report.addAll(
+        await docs.last.loadAssets(Platform.environment['M8_ASSETS']!),
+      );
+    }
     report.addAll(await _drag(docs.last, sizes.last));
+    if (name == 'dense' &&
+        ((report['textureTiles'] as int) == 0 ||
+            (report['textureObjects'] as int) == 0 ||
+            (report['points'] as int) < 4096)) {
+      throw StateError('Missing real textures or objects');
+    }
     final save = Stopwatch()..start();
     for (var i = 0; i < docs.length; i++) {
       await docs[i].save('${root.path}/result$i.scx');

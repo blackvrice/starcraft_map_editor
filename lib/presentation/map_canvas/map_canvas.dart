@@ -1,5 +1,7 @@
 import 'dart:developer' as developer;
 import 'dart:math' as math;
+import 'dart:typed_data' show Float32List;
+import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -1499,6 +1501,46 @@ final class MapCanvasPlacementGhost {
   int originY(int tileY) => tileY - tileHeight ~/ 2;
 }
 
+// Terrain cells do not overlap. Group only complete, square textures and
+// flush before overlays so fog, markers and selection keep their draw order.
+class _TileBatch {
+  _TileBatch(this.texture, [this.aspect = 1]);
+  final TerrainTileTexture texture;
+  final double aspect;
+  final transforms = Float32List(4 * 512);
+  final sources = Float32List(4 * 512);
+  int used = 0;
+
+  void add(Canvas canvas, Paint paint, double x, double y, double extent) {
+    transforms[used] = extent / texture.width;
+    transforms[used + 2] = x;
+    transforms[used + 3] = y;
+    sources[used + 2] = texture.width.toDouble();
+    sources[used + 3] = texture.height.toDouble();
+    used += 4;
+    if (used == transforms.length) flush(canvas, paint);
+  }
+
+  void flush(Canvas canvas, Paint paint) {
+    if (used == 0) return;
+    if (aspect != 1) {
+      canvas.save();
+      canvas.scale(1, aspect);
+    }
+    canvas.drawRawAtlas(
+      texture.image,
+      Float32List.sublistView(transforms, 0, used),
+      Float32List.sublistView(sources, 0, used),
+      null,
+      null,
+      null,
+      paint,
+    );
+    if (aspect != 1) canvas.restore();
+    used = 0;
+  }
+}
+
 class _MinimapPainter extends CustomPainter {
   _MinimapPainter({
     required this.layout,
@@ -1524,9 +1566,31 @@ class _MinimapPainter extends CustomPainter {
     final step = (math.max(w, h) / 128).ceil().clamp(1, 256);
     final paint = Paint()..filterQuality = FilterQuality.low;
     if (values != null) {
+      final batch =
+          (fog == null || player == null) &&
+          textures.isNotEmpty &&
+          textures.length <= 128 &&
+          w % step == 0 &&
+          h % step == 0 &&
+          w * h >= 1024;
+      final batches = <int, _TileBatch>{};
+      final extent = size.width * step / w;
+      final aspect = (size.height * w) / (size.width * h);
       for (var y = 0; y < h; y += step) {
         for (var x = 0; x < w; x += step) {
           final value = values![y * w + x], texture = textures[value];
+          if (batch && texture != null && texture.width == texture.height) {
+            batches
+                .putIfAbsent(value, () => _TileBatch(texture, aspect))
+                .add(
+                  canvas,
+                  paint,
+                  x * extent / step,
+                  y * extent / step,
+                  extent,
+                );
+            continue;
+          }
           var end = x + step;
           // Fog is sampled per cell. Never merge across its boundaries.
           if (texture == null && (fog == null || player == null)) {
@@ -1569,15 +1633,25 @@ class _MinimapPainter extends CustomPainter {
           x = end - step;
         }
       }
+      for (final group in batches.values) {
+        group.flush(canvas, paint);
+      }
     }
-    for (final point in scene?.points ?? <MapLayerPointObject>[]) {
-      canvas.drawCircle(
-        Offset(
-          point.pixelX / (w * 32) * size.width,
-          point.pixelY / (h * 32) * size.height,
-        ),
-        1.5,
-        Paint()..color = const Color(0xFFF6C85F),
+    final points = scene?.points;
+    if (points != null && points.isNotEmpty) {
+      final coordinates = Float32List(points.length * 2);
+      var i = 0;
+      for (final point in points) {
+        coordinates[i++] = point.pixelX / (w * 32) * size.width;
+        coordinates[i++] = point.pixelY / (h * 32) * size.height;
+      }
+      canvas.drawRawPoints(
+        ui.PointMode.points,
+        coordinates,
+        Paint()
+          ..strokeWidth = 3
+          ..strokeCap = StrokeCap.round
+          ..color = const Color(0xFFF6C85F),
       );
     }
     final b = layout.visibleTiles;
@@ -1983,6 +2057,8 @@ class MapCanvasPainter extends CustomPainter {
     final fallbackPaint = Paint();
     final imagePaint = Paint()..filterQuality = FilterQuality.none;
     final unsupported = unsupportedRawValues.toSet();
+    final batch = bounds.tileCount >= 1024 && terrainTextures.length <= 128;
+    final batches = <int, _TileBatch>{};
     for (var y = bounds.top; y < bounds.bottomExclusive; y++) {
       for (var x = bounds.left; x < bounds.rightExclusive; x++) {
         final rawValue = values[y * layout.mapWidth + x];
@@ -1995,6 +2071,18 @@ class MapCanvasPainter extends CustomPainter {
         final texture = terrainTextures[rawValue];
         if (texture != null) {
           counters?.textureTileCount++;
+          if (batch && texture.width == texture.height) {
+            batches
+                .putIfAbsent(rawValue, () => _TileBatch(texture))
+                .add(
+                  canvas,
+                  imagePaint,
+                  tileRect.left,
+                  tileRect.top,
+                  layout.tileExtent,
+                );
+            continue;
+          }
           canvas.drawImageRect(
             texture.image,
             Rect.fromLTWH(
@@ -2032,6 +2120,9 @@ class MapCanvasPainter extends CustomPainter {
           _paintUnsupportedTile(canvas, tileRect);
         }
       }
+    }
+    for (final group in batches.values) {
+      group.flush(canvas, imagePaint);
     }
   }
 

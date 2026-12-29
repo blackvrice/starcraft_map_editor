@@ -8,18 +8,52 @@ const dimensions = {
 };
 
 Map<String, Object> summarize(List<Map<String, dynamic>> runs) {
-  if (runs.length < 9 || runs.length % 3 != 0) {
+  final dense = runs.isNotEmpty && runs.first['case'] == 'dense';
+  final cases = dense
+      ? const {
+          'dense': [256],
+        }
+      : dimensions;
+  final shared = [
+    'os',
+    'dart',
+    'window',
+    'zoom',
+    if (dense) ...[
+      'build',
+      'points',
+      'tiles',
+      'sprites',
+      'tileStatus',
+      'spriteStatus',
+      'textureTiles',
+      'textureObjects',
+      'markers',
+      'culled',
+      'fallback',
+    ],
+  ];
+  if (runs.length < 3 * cases.length || runs.length % cases.length != 0) {
     throw const FormatException('Unbalanced runs');
   }
   final groups = {
-    for (final name in dimensions.keys) name: <Map<String, dynamic>>[],
+    for (final name in cases.keys) name: <Map<String, dynamic>>[],
   };
   for (final run in runs) {
     final group = groups[run['case']];
     if (group == null ||
         run.containsKey('error') ||
-        jsonEncode(run['sizes']) != jsonEncode(dimensions[run['case']]) ||
-        ['os', 'dart', 'window', 'zoom'].any(
+        jsonEncode(run['sizes']) != jsonEncode(cases[run['case']]) ||
+        (dense &&
+            ([
+                  'tiles',
+                  'sprites',
+                  'textureTiles',
+                  'textureObjects',
+                ].any((k) => run[k] is! int || run[k] <= 0) ||
+                run['points'] is! int ||
+                run['points'] < 4096)) ||
+        shared.any(
           (key) =>
               run[key] == null ||
               jsonEncode(run[key]) != jsonEncode(runs.first[key]),
@@ -40,12 +74,13 @@ Map<String, Object> summarize(List<Map<String, dynamic>> runs) {
     'max': samples.last,
   };
   Map<String, Object> results(List<Map<String, dynamic>> group) {
-    if (group.length != runs.length ~/ 3) {
+    if (group.length != runs.length ~/ cases.length) {
       throw const FormatException('Missing case');
     }
     final metrics = <String, Object>{};
     for (final key in [
       'openUs',
+      if (dense) ...['inspectUs', 'tileUs', 'spriteUs'],
       'saveUs',
       'dragUs',
       'paintUs',
@@ -71,8 +106,7 @@ Map<String, Object> summarize(List<Map<String, dynamic>> runs) {
   }
 
   return {
-    for (final key in ['os', 'dart', 'window', 'zoom'])
-      key: runs.first[key] as Object,
+    for (final key in shared) key: runs.first[key] as Object,
     for (final entry in groups.entries) entry.key: results(entry.value),
   };
 }

@@ -2,8 +2,20 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import '../../tool/check_windows_notices.dart' as audit;
+import '../../tool/windows_release_inventory.dart' as inventory;
 
 void main() {
+  test('preview inventory fails closed on missing or extra files', () async {
+    final root = await Directory.systemTemp.createTemp('m8_inventory');
+    addTearDown(() => root.delete(recursive: true));
+    Future<void> verify() =>
+        inventory.verifyInventory(root, expected: {'app.txt'});
+    await expectLater(verify(), throwsFormatException);
+    await File('${root.path}/app.txt').writeAsString('fixture');
+    await verify();
+    await File('${root.path}/private.scx').writeAsString('fixture');
+    await expectLater(verify(), throwsFormatException);
+  });
   test(
     'rejects missing native, altered reference and incomplete Flutter notices',
     () async {

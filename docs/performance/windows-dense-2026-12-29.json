@@ -1,0 +1,178 @@
+{
+  "before": {
+    "os": "\"Windows 10 Pro\" 10.0 (Build 26300)",
+    "dart": "3.13.4 (stable) (Tue Sep 15 01:01:15 2026 -0700) on \"windows_x64\"",
+    "window": [
+      1264,
+      681
+    ],
+    "zoom": 1.5625,
+    "build": 13515,
+    "points": 4098,
+    "tiles": 16,
+    "sprites": 18,
+    "tileStatus": "ready",
+    "spriteStatus": "ready",
+    "textureTiles": 40140,
+    "textureObjects": 2558,
+    "markers": 0,
+    "culled": 1540,
+    "fallback": 0,
+    "dense": {
+      "openUs": {
+        "count": 3,
+        "p50": 59140,
+        "p95": 67972,
+        "max": 67972
+      },
+      "inspectUs": {
+        "count": 3,
+        "p50": 309809,
+        "p95": 320299,
+        "max": 320299
+      },
+      "tileUs": {
+        "count": 3,
+        "p50": 198160,
+        "p95": 220237,
+        "max": 220237
+      },
+      "spriteUs": {
+        "count": 3,
+        "p50": 195127,
+        "p95": 242488,
+        "max": 242488
+      },
+      "saveUs": {
+        "count": 3,
+        "p50": 164377,
+        "p95": 197623,
+        "max": 197623
+      },
+      "dragUs": {
+        "count": 180,
+        "p50": 477914,
+        "p95": 524863,
+        "max": 561659
+      },
+      "paintUs": {
+        "count": 180,
+        "p50": 29428,
+        "p95": 34004,
+        "max": 39032
+      },
+      "startRss": {
+        "count": 3,
+        "p50": 98226176,
+        "p95": 105013248,
+        "max": 105013248
+      },
+      "loadedRss": {
+        "count": 3,
+        "p50": 647446528,
+        "p95": 650174464,
+        "max": 650174464
+      },
+      "endRss": {
+        "count": 3,
+        "p50": 615890944,
+        "p95": 618569728,
+        "max": 618569728
+      },
+      "peakRss": {
+        "count": 3,
+        "p50": 691671040,
+        "p95": 695255040,
+        "max": 695255040
+      }
+    }
+  },
+  "after": {
+    "os": "\"Windows 10 Pro\" 10.0 (Build 26300)",
+    "dart": "3.13.4 (stable) (Tue Sep 15 01:01:15 2026 -0700) on \"windows_x64\"",
+    "window": [
+      1264,
+      681
+    ],
+    "zoom": 1.5625,
+    "build": 13515,
+    "points": 4098,
+    "tiles": 16,
+    "sprites": 18,
+    "tileStatus": "ready",
+    "spriteStatus": "ready",
+    "textureTiles": 40140,
+    "textureObjects": 2558,
+    "markers": 0,
+    "culled": 1540,
+    "fallback": 0,
+    "dense": {
+      "openUs": {
+        "count": 3,
+        "p50": 68179,
+        "p95": 79012,
+        "max": 79012
+      },
+      "inspectUs": {
+        "count": 3,
+        "p50": 333587,
+        "p95": 334085,
+        "max": 334085
+      },
+      "tileUs": {
+        "count": 3,
+        "p50": 197375,
+        "p95": 199921,
+        "max": 199921
+      },
+      "spriteUs": {
+        "count": 3,
+        "p50": 182820,
+        "p95": 240783,
+        "max": 240783
+      },
+      "saveUs": {
+        "count": 3,
+        "p50": 194366,
+        "p95": 218149,
+        "max": 218149
+      },
+      "dragUs": {
+        "count": 180,
+        "p50": 52294,
+        "p95": 60757,
+        "max": 68549
+      },
+      "paintUs": {
+        "count": 180,
+        "p50": 11468,
+        "p95": 14768,
+        "max": 17038
+      },
+      "startRss": {
+        "count": 3,
+        "p50": 97648640,
+        "p95": 97665024,
+        "max": 97665024
+      },
+      "loadedRss": {
+        "count": 3,
+        "p50": 272744448,
+        "p95": 273879040,
+        "max": 273879040
+      },
+      "endRss": {
+        "count": 3,
+        "p50": 272809984,
+        "p95": 273944576,
+        "max": 273944576
+      },
+      "peakRss": {
+        "count": 3,
+        "p50": 294891520,
+        "p95": 296452096,
+        "max": 296452096
+      }
+    }
+  }
+}
