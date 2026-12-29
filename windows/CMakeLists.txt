@@ -92,6 +92,8 @@ install(TARGETS ${BINARY_NAME} RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
 
 # Numeric ISOM shape definitions derived from the pinned MIT Chkdraft source.
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../docs/licenses/Chkdraft.txt"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../docs/licenses/re_highlight.txt"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../docs/licenses/BWAPI.txt"
   DESTINATION "${CMAKE_INSTALL_PREFIX}/licenses" COMPONENT Runtime)
 
 # Build-time only download, pinned SHA-256; runtime never downloads tools.

@@ -77,6 +77,27 @@ Future<void> _chooseCheckbox(
 }
 
 void main() {
+  testWidgets('high contrast start screen at 100, 150 and 200 percent DPI', (
+    tester,
+  ) async {
+    final platform = tester.binding.platformDispatcher;
+    platform.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+      highContrast: true,
+    );
+    addTearDown(platform.clearAccessibilityFeaturesTestValue);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    for (final scale in [1.0, 1.5, 2.0]) {
+      tester.view.devicePixelRatio = scale;
+      tester.view.physicalSize = const Size(1280, 720) * scale;
+      if (scale == 1) await tester.pumpWidget(_createTestApp());
+      await tester.pumpAndSettle();
+      final theme = Theme.of(tester.element(find.byType(Scaffold).first));
+      expect(theme.colorScheme.surface, Colors.black);
+      expect(theme.colorScheme.onSurface, Colors.white);
+      expect(tester.takeException(), isNull);
+    }
+  });
   testWidgets(
     'map navigation shortcuts preserve text selection and overlap menu chooses the explicit object',
     (tester) async {

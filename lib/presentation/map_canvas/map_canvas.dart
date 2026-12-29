@@ -33,6 +33,7 @@ final class MapCanvasPaintMetrics {
     required this.visibleTiles,
     required this.textureTileCount,
     required this.fallbackTileCount,
+    this.fallbackDrawCount = 0,
     required this.unsupportedTileCount,
     required this.objectTextureCount,
     required this.objectMarkerCount,
@@ -49,6 +50,7 @@ final class MapCanvasPaintMetrics {
   final MapCanvasVisibleTiles visibleTiles;
   final int textureTileCount;
   final int fallbackTileCount;
+  final int fallbackDrawCount;
   final int unsupportedTileCount;
   final int objectTextureCount;
   final int objectMarkerCount;
@@ -307,7 +309,8 @@ class _MapCanvasState extends State<MapCanvas> {
 
           return Focus(
             focusNode: _focusNode,
-            onKeyEvent: _handleKeyEvent,
+            onFocusChange: (_) => setState(() {}),
+            onKeyEvent: (node, event) => _handleKeyEvent(node, event, layout),
             child: MouseRegion(
               cursor: _cursor,
               onHover: (event) => _updatePointerPosition(event.localPosition),
@@ -563,6 +566,22 @@ class _MapCanvasState extends State<MapCanvas> {
                           ),
                         ),
                       ),
+                      if (_focusNode.hasPrimaryFocus)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              key: const Key('map-canvas-focus'),
+                              decoration: BoxDecoration(
+                                border: Border.all(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  width: MediaQuery.highContrastOf(context)
+                                      ? 4
+                                      : 2,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -967,7 +986,54 @@ class _MapCanvasState extends State<MapCanvas> {
     _cancelEditGesture(pointerPosition: event.localPosition);
   }
 
-  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+  KeyEventResult _handleKeyEvent(
+    FocusNode node,
+    KeyEvent event,
+    MapCanvasLayout layout,
+  ) {
+    final keyboard = HardwareKeyboard.instance;
+    if (node.hasPrimaryFocus &&
+        (event is KeyDownEvent || event is KeyRepeatEvent) &&
+        _activeEditPointer == null &&
+        _activePanPointer == null &&
+        !keyboard.isControlPressed &&
+        !keyboard.isMetaPressed &&
+        !keyboard.isAltPressed &&
+        !widget.isObjectPlacementActive) {
+      final key = event.logicalKey;
+      final step = keyboard.isShiftPressed ? 128.0 : 32.0;
+      final shift = switch (key) {
+        LogicalKeyboardKey.arrowLeft => Offset(step, 0),
+        LogicalKeyboardKey.arrowRight => Offset(-step, 0),
+        LogicalKeyboardKey.arrowUp => Offset(0, step),
+        LogicalKeyboardKey.arrowDown => Offset(0, -step),
+        _ => null,
+      };
+      if (shift != null && _zoom > 1) {
+        setState(() => _requestedPan = layout.panOffset + shift);
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.home) {
+        _resetCamera();
+        return KeyEventResult.handled;
+      }
+      final factor = switch (key) {
+        LogicalKeyboardKey.equal ||
+        LogicalKeyboardKey.add ||
+        LogicalKeyboardKey.numpadAdd => _zoomStep,
+        LogicalKeyboardKey.minus ||
+        LogicalKeyboardKey.numpadSubtract => 1 / _zoomStep,
+        _ => null,
+      };
+      if (factor != null) {
+        _zoomAt(
+          _zoom * factor,
+          layout.viewportSize.center(Offset.zero),
+          layout,
+        );
+        return KeyEventResult.handled;
+      }
+    }
     if (event is KeyDownEvent &&
         _activeEditPointer == null &&
         !widget.isObjectPlacementActive &&
@@ -1461,10 +1527,17 @@ class _MinimapPainter extends CustomPainter {
       for (var y = 0; y < h; y += step) {
         for (var x = 0; x < w; x += step) {
           final value = values![y * w + x], texture = textures[value];
+          var end = x + step;
+          // Fog is sampled per cell. Never merge across its boundaries.
+          if (texture == null && (fog == null || player == null)) {
+            while (end < w && values![y * w + end] == value) {
+              end += step;
+            }
+          }
           final rect = Rect.fromLTRB(
             x / w * size.width,
             y / h * size.height,
-            math.min(x + step, w) / w * size.width,
+            math.min(end, w) / w * size.width,
             math.min(y + step, h) / h * size.height,
           );
           if (texture != null) {
@@ -1493,6 +1566,7 @@ class _MinimapPainter extends CustomPainter {
               fog![y * w + x] & (1 << player!) != 0) {
             canvas.drawRect(rect, Paint()..color = const Color(0xAA090D15));
           }
+          x = end - step;
         }
       }
     }
@@ -1680,6 +1754,7 @@ class MapCanvasPainter extends CustomPainter {
             visibleTiles: layout.visibleTiles,
             textureTileCount: counters.textureTileCount,
             fallbackTileCount: counters.fallbackTileCount,
+            fallbackDrawCount: counters.fallbackDrawCount,
             unsupportedTileCount: counters.unsupportedTileCount,
             objectTextureCount: counters.objectTextureCount,
             objectMarkerCount: counters.objectMarkerCount,
@@ -1932,9 +2007,26 @@ class MapCanvasPainter extends CustomPainter {
             imagePaint,
           );
         } else if (!unsupported.contains(rawValue)) {
-          counters?.fallbackTileCount++;
+          final start = x;
+          while (x + 1 < bounds.rightExclusive &&
+              values[y * layout.mapWidth + x + 1] == rawValue) {
+            x++;
+          }
+          final count = x - start + 1;
+          if (counters != null) {
+            counters.fallbackTileCount += count;
+            counters.fallbackDrawCount++;
+          }
           fallbackPaint.color = _tilePalette[_paletteIndex(rawValue)];
-          canvas.drawRect(tileRect, fallbackPaint);
+          canvas.drawRect(
+            Rect.fromLTWH(
+              tileRect.left,
+              tileRect.top,
+              count * layout.tileExtent,
+              tileRect.height,
+            ),
+            fallbackPaint,
+          );
         } else {
           counters?.unsupportedTileCount++;
           _paintUnsupportedTile(canvas, tileRect);
@@ -2361,6 +2453,7 @@ class MapCanvasPainter extends CustomPainter {
 final class _MapCanvasPaintCounters {
   int textureTileCount = 0;
   int fallbackTileCount = 0;
+  int fallbackDrawCount = 0;
   int unsupportedTileCount = 0;
   int objectTextureCount = 0;
   int objectMarkerCount = 0;

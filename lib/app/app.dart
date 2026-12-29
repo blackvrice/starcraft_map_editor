@@ -161,7 +161,19 @@ class _StarCraftMapEditorAppState extends State<StarCraftMapEditorApp> {
       brightness: Brightness.dark,
     );
 
+    final highContrast = ThemeData(
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: const Color(0xFF3D7EFF),
+        brightness: Brightness.dark,
+        contrastLevel: 1,
+      ).copyWith(surface: Colors.black, onSurface: Colors.white),
+      scaffoldBackgroundColor: Colors.black,
+      focusColor: const Color(0x6640C4FF),
+      useMaterial3: true,
+    );
     return MaterialApp(
+      highContrastTheme: highContrast,
+      highContrastDarkTheme: highContrast,
       onGenerateTitle: (context) => context.l10n.appTitle,
       debugShowCheckedModeBanner: false,
       locale: localeForLanguagePreference(_languageController.preference),

@@ -3,10 +3,51 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:starcraft_map_editor/presentation/map_canvas/map_canvas.dart';
 
 void main() {
+  testWidgets(
+    'fallback draws stay within rows and keyboard navigation requires canvas focus',
+    (tester) async {
+      final samples = <MapCanvasPaintMetrics>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MapCanvas(
+            mapWidth: 32,
+            mapHeight: 32,
+            rawTileValues: List.generate(1024, (i) => i % 32 < 16 ? 32 : 48),
+            onPaintMeasured: samples.add,
+          ),
+        ),
+      );
+      expect(samples.last.fallbackTileCount, 1024);
+      expect(samples.last.fallbackDrawCount, 64);
+      await tester.tap(find.byKey(const Key('map-canvas')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('map-canvas-focus')), findsOneWidget);
+      for (var i = 0; i < 3; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.equal);
+        await tester.pump();
+      }
+      final zoomed = samples.last;
+      expect(zoomed.zoom, greaterThan(1));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(
+        samples.last.visibleTiles.left,
+        greaterThan(zoomed.visibleTiles.left),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.minus);
+      await tester.pump();
+      expect(samples.last.zoom, lessThan(zoomed.zoom));
+      await tester.sendKeyEvent(LogicalKeyboardKey.home);
+      await tester.pump();
+      expect(samples.last.zoom, 1);
+      expect(samples.last.fallbackDrawCount, 64);
+    },
+  );
   testWidgets('profiles 256x256 terrain while fitting, zooming, and panning', (
     tester,
   ) async {
@@ -44,6 +85,7 @@ void main() {
     expect(fitted.gridStep, greaterThan(1));
     expect(fitted.visibleTiles.tileCount, 256 * 256);
     expect(fitted.fallbackTileCount, 256 * 256);
+    expect(fitted.fallbackDrawCount, 256 * 256);
     expect(fitted.textureTileCount, 0);
     expect(fitted.unsupportedTileCount, 0);
     expect(fitted.paintedTerrainTileCount, 256 * 256);
@@ -61,6 +103,7 @@ void main() {
       lessThan(fitted.visibleTiles.tileCount),
     );
     expect(zoomed.paintedTerrainTileCount, zoomed.visibleTiles.tileCount);
+    expect(zoomed.fallbackDrawCount, zoomed.visibleTiles.tileCount);
     _expectWithinSmokeCeiling(zoomed);
 
     final zoomedBounds = zoomed.visibleTiles;
