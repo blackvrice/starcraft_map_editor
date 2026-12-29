@@ -34,33 +34,37 @@ void main() {
     },
   );
 
-  test('audit rejects untrusted bytes without creating outputs', () async {
-    final temporary = await Directory.systemTemp.createTemp(
-      'eud-audit-negative-',
-    );
-    try {
-      final source = File('${temporary.path}/wrong.zip');
-      await source.writeAsBytes([80, 75, 0, 1]);
-      final output = '${temporary.path}/report';
-      final result = await Process.run(shell, [
-        '-NoProfile',
-        '-File',
-        script,
-        '-ZipPath',
-        source.path,
-        '-OutputDirectory',
-        output,
-      ]);
-      expect(result.exitCode, isNot(0));
-      expect(
-        '${result.stdout}${result.stderr}',
-        contains('Archive SHA-256 differs'),
+  test(
+    'audit rejects untrusted bytes without creating outputs',
+    () async {
+      final temporary = await Directory.systemTemp.createTemp(
+        'eud-audit-negative-',
       );
-      expect(Directory(output).existsSync(), isFalse);
-    } finally {
-      await temporary.delete(recursive: true);
-    }
-  }, skip: !Platform.isWindows);
+      try {
+        final source = File('${temporary.path}/wrong.zip');
+        await source.writeAsBytes([80, 75, 0, 1]);
+        final output = '${temporary.path}/report';
+        final result = await Process.run(shell, [
+          '-NoProfile',
+          '-File',
+          script,
+          '-ZipPath',
+          source.path,
+          '-OutputDirectory',
+          output,
+        ]);
+        expect(result.exitCode, isNot(0));
+        expect(
+          '${result.stdout}${result.stderr}',
+          contains('Archive SHA-256 differs'),
+        );
+        expect(Directory(output).existsSync(), isFalse);
+      } finally {
+        await temporary.delete(recursive: true);
+      }
+    },
+    skip: !Platform.isWindows,
+  );
 
   test(
     'pinned ZIP reproduces review files and refuses output overwrite without executing code',

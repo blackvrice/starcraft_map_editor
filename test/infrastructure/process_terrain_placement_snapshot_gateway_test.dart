@@ -77,16 +77,20 @@ void main() {
     ('bad-profile', 'SC_TERRAIN_RESPONSE_INVALID', 2 * 1024 * 1024),
     ('bad-elevation', 'SC_TERRAIN_RESPONSE_INVALID', 2 * 1024 * 1024),
   ]) {
-    test('placement transport rejects $path without a usable source', () async {
-      final result = await gateway(limit: limit).readPlacement(
-        operationId: 'placement',
-        installationPath: 'C:\\$path',
-        tileset: 0,
-      );
-      expect(result.errorCode, code);
-      expect(result.source, isNull);
-      expect(result.stdout.length, lessThanOrEqualTo(limit));
-    }, skip: !Platform.isWindows);
+    test(
+      'placement transport rejects $path without a usable source',
+      () async {
+        final result = await gateway(limit: limit).readPlacement(
+          operationId: 'placement',
+          installationPath: 'C:\\$path',
+          tileset: 0,
+        );
+        expect(result.errorCode, code);
+        expect(result.source, isNull);
+        expect(result.stdout.length, lessThanOrEqualTo(limit));
+      },
+      skip: !Platform.isWindows,
+    );
   }
   test(
     'placement timeout can be retried and operations share cancellation ownership',

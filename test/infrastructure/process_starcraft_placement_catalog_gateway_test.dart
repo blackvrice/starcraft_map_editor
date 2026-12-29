@@ -120,57 +120,61 @@ void main() {
       'resource-isResource-type',
       'resource-isResource-missing',
     ]) {
-      test('validates optional versioned resource roles $scenario', () async {
-        for (final metadataOnly in [false, true]) {
-          final page = await createGateway().list(
-            StarCraftPlacementCatalogRequest(
-              operationId: 'resource-profile-test',
-              installationPath: 'C:\\Games\\$scenario',
-              kind: StarCraftPlacementKind.unit,
-              tileset: StarCraftTilesetAssetSet.badlands,
-              offset: 8,
-              limit: 1,
-              unitMetadataOnly: metadataOnly,
-            ),
-          );
-          final legacy =
-              scenario == 'resource-old' || scenario == 'resource-null';
-          final valid = [
-            'resource-neither',
-            'resource-depot',
-            'resource-container',
-            'resource-both',
-          ].contains(scenario);
-          expect(
-            page.isSuccess,
-            legacy || valid,
-            reason: '${page.diagnostics}',
-          );
-          if (page.isSuccess) {
-            final cap = page.entries.single.unitCapability!;
-            expect(page.entries.single.isPlaceable, isTrue);
-            if (legacy) {
-              expect(cap.resourceProfile, isNull);
-            } else {
-              final profile = cap.resourceProfile!;
-              expect(
-                profile.isDepot,
-                ['resource-depot', 'resource-both'].contains(scenario),
-              );
-              expect(
-                profile.isResource,
-                ['resource-container', 'resource-both'].contains(scenario),
-              );
-              expect(profile.isResource, cap.isResourceContainer);
-            }
-          } else {
-            expect(
-              page.diagnostics.single.code,
-              StarCraftPlacementCatalogDiagnosticCodes.helperInvalidResponse,
+      test(
+        'validates optional versioned resource roles $scenario',
+        () async {
+          for (final metadataOnly in [false, true]) {
+            final page = await createGateway().list(
+              StarCraftPlacementCatalogRequest(
+                operationId: 'resource-profile-test',
+                installationPath: 'C:\\Games\\$scenario',
+                kind: StarCraftPlacementKind.unit,
+                tileset: StarCraftTilesetAssetSet.badlands,
+                offset: 8,
+                limit: 1,
+                unitMetadataOnly: metadataOnly,
+              ),
             );
+            final legacy =
+                scenario == 'resource-old' || scenario == 'resource-null';
+            final valid = [
+              'resource-neither',
+              'resource-depot',
+              'resource-container',
+              'resource-both',
+            ].contains(scenario);
+            expect(
+              page.isSuccess,
+              legacy || valid,
+              reason: '${page.diagnostics}',
+            );
+            if (page.isSuccess) {
+              final cap = page.entries.single.unitCapability!;
+              expect(page.entries.single.isPlaceable, isTrue);
+              if (legacy) {
+                expect(cap.resourceProfile, isNull);
+              } else {
+                final profile = cap.resourceProfile!;
+                expect(
+                  profile.isDepot,
+                  ['resource-depot', 'resource-both'].contains(scenario),
+                );
+                expect(
+                  profile.isResource,
+                  ['resource-container', 'resource-both'].contains(scenario),
+                );
+                expect(profile.isResource, cap.isResourceContainer);
+              }
+            } else {
+              expect(
+                page.diagnostics.single.code,
+                StarCraftPlacementCatalogDiagnosticCodes.helperInvalidResponse,
+              );
+            }
           }
-        }
-      }, skip: !Platform.isWindows);
+        },
+        skip: !Platform.isWindows,
+      );
     }
     for (final scenario in [
       'environment-neither',
@@ -604,52 +608,56 @@ void main() {
         for (final failure in ['negative', 'overflow', 'type', 'missing'])
           'collision-$axis-$failure',
     ]) {
-      test('validates optional collision profile $scenario', () async {
-        for (final metadataOnly in [false, true]) {
-          final page = await createGateway().list(
-            StarCraftPlacementCatalogRequest(
-              operationId: 'collision-profile-test',
-              installationPath: 'C:\\Games\\$scenario',
-              kind: StarCraftPlacementKind.unit,
-              tileset: StarCraftTilesetAssetSet.badlands,
-              offset: 8,
-              limit: 1,
-              unitMetadataOnly: metadataOnly,
-            ),
-          );
-          final legacy =
-              scenario == 'collision-old' || scenario == 'collision-null';
-          final valid =
-              scenario == 'StarCraft' || scenario == 'collision-limits';
-          expect(
-            page.isSuccess,
-            legacy || valid,
-            reason: '${page.diagnostics}',
-          );
-          if (page.isSuccess) {
-            expect(page.entries.single.isPlaceable, isTrue);
-            final profile =
-                page.entries.single.unitCapability!.collisionProfile;
-            if (legacy) {
-              expect(profile, isNull);
-            } else {
-              final limits = scenario == 'collision-limits';
-              expect([
-                profile!.left,
-                profile.up,
-                profile.right,
-                profile.down,
-              ], limits ? [0, 65535, 65535, 0] : [3, 5, 7, 9]);
-              expect(profile.isFlyer, !limits);
-            }
-          } else {
-            expect(
-              page.diagnostics.single.code,
-              StarCraftPlacementCatalogDiagnosticCodes.helperInvalidResponse,
+      test(
+        'validates optional collision profile $scenario',
+        () async {
+          for (final metadataOnly in [false, true]) {
+            final page = await createGateway().list(
+              StarCraftPlacementCatalogRequest(
+                operationId: 'collision-profile-test',
+                installationPath: 'C:\\Games\\$scenario',
+                kind: StarCraftPlacementKind.unit,
+                tileset: StarCraftTilesetAssetSet.badlands,
+                offset: 8,
+                limit: 1,
+                unitMetadataOnly: metadataOnly,
+              ),
             );
+            final legacy =
+                scenario == 'collision-old' || scenario == 'collision-null';
+            final valid =
+                scenario == 'StarCraft' || scenario == 'collision-limits';
+            expect(
+              page.isSuccess,
+              legacy || valid,
+              reason: '${page.diagnostics}',
+            );
+            if (page.isSuccess) {
+              expect(page.entries.single.isPlaceable, isTrue);
+              final profile =
+                  page.entries.single.unitCapability!.collisionProfile;
+              if (legacy) {
+                expect(profile, isNull);
+              } else {
+                final limits = scenario == 'collision-limits';
+                expect([
+                  profile!.left,
+                  profile.up,
+                  profile.right,
+                  profile.down,
+                ], limits ? [0, 65535, 65535, 0] : [3, 5, 7, 9]);
+                expect(profile.isFlyer, !limits);
+              }
+            } else {
+              expect(
+                page.diagnostics.single.code,
+                StarCraftPlacementCatalogDiagnosticCodes.helperInvalidResponse,
+              );
+            }
           }
-        }
-      }, skip: !Platform.isWindows);
+        },
+        skip: !Platform.isWindows,
+      );
     }
     test(
       'local units.dat metadata carries validated building boxes independently of previews',
@@ -740,20 +748,24 @@ void main() {
       );
     }
 
-    test('clamps the final page and accepts an exhausted page', () async {
-      final gateway = createGateway();
-      final finalPage = await gateway.list(
-        requestFor('StarCraft', operationId: 'final', offset: 258, limit: 8),
-      );
-      final exhausted = await gateway.list(
-        requestFor('StarCraft', operationId: 'empty', offset: 300, limit: 8),
-      );
+    test(
+      'clamps the final page and accepts an exhausted page',
+      () async {
+        final gateway = createGateway();
+        final finalPage = await gateway.list(
+          requestFor('StarCraft', operationId: 'final', offset: 258, limit: 8),
+        );
+        final exhausted = await gateway.list(
+          requestFor('StarCraft', operationId: 'empty', offset: 300, limit: 8),
+        );
 
-      expect(finalPage.entries.map((entry) => entry.key.id), [258, 259]);
-      expect(finalPage.nextOffset, isNull);
-      expect(exhausted.isSuccess, isTrue);
-      expect(exhausted.entries, isEmpty);
-    }, skip: !Platform.isWindows);
+        expect(finalPage.entries.map((entry) => entry.key.id), [258, 259]);
+        expect(finalPage.nextOffset, isNull);
+        expect(exhausted.isSuccess, isTrue);
+        expect(exhausted.entries, isEmpty);
+      },
+      skip: !Platform.isWindows,
+    );
 
     test(
       'isolates unavailable and relation-dependent Unit capabilities',
@@ -802,27 +814,34 @@ void main() {
       skip: !Platform.isWindows,
     );
 
-    test('lists all pure Sprites and isolates unavailable previews', () async {
-      final page = await createGateway().list(
-        requestFor(
-          'StarCraft',
-          operationId: 'sprites',
-          kind: StarCraftPlacementKind.pureSprite,
-          offset: 498,
-          limit: 4,
-        ),
-      );
+    test(
+      'lists all pure Sprites and isolates unavailable previews',
+      () async {
+        final page = await createGateway().list(
+          requestFor(
+            'StarCraft',
+            operationId: 'sprites',
+            kind: StarCraftPlacementKind.pureSprite,
+            offset: 498,
+            limit: 4,
+          ),
+        );
 
-      expect(page.totalEntries, 517);
-      expect(page.entries.map((entry) => entry.key.id), [498, 499, 500, 501]);
-      expect(page.entries.take(2).every((entry) => entry.hasPreview), isTrue);
-      expect(page.entries.skip(2).every((entry) => !entry.hasPreview), isTrue);
-      expect(
-        page.entries.last.issue?.code,
-        'SC_CATALOG_ITEM_OBJECT_GRAPHIC_UNAVAILABLE',
-      );
-      expect(page.entries.last.displayName, 'Sprite #501');
-    }, skip: !Platform.isWindows);
+        expect(page.totalEntries, 517);
+        expect(page.entries.map((entry) => entry.key.id), [498, 499, 500, 501]);
+        expect(page.entries.take(2).every((entry) => entry.hasPreview), isTrue);
+        expect(
+          page.entries.skip(2).every((entry) => !entry.hasPreview),
+          isTrue,
+        );
+        expect(
+          page.entries.last.issue?.code,
+          'SC_CATALOG_ITEM_OBJECT_GRAPHIC_UNAVAILABLE',
+        );
+        expect(page.entries.last.displayName, 'Sprite #501');
+      },
+      skip: !Platform.isWindows,
+    );
 
     test(
       'lists validated Doodad recipes and isolates an invalid entry',
@@ -1020,20 +1039,24 @@ void main() {
       );
     }, skip: !Platform.isWindows);
 
-    test('rejects a relative installation without starting helper', () async {
-      final request = StarCraftPlacementCatalogRequest(
-        operationId: 'relative',
-        installationPath: 'relative/StarCraft',
-        kind: StarCraftPlacementKind.tile,
-        tileset: StarCraftTilesetAssetSet.badlands,
-      );
+    test(
+      'rejects a relative installation without starting helper',
+      () async {
+        final request = StarCraftPlacementCatalogRequest(
+          operationId: 'relative',
+          installationPath: 'relative/StarCraft',
+          kind: StarCraftPlacementKind.tile,
+          tileset: StarCraftTilesetAssetSet.badlands,
+        );
 
-      final page = await createGateway().list(request);
-      expect(
-        page.diagnostics.single.code,
-        StarCraftPlacementCatalogDiagnosticCodes.installationPathInvalid,
-      );
-    }, skip: !Platform.isWindows);
+        final page = await createGateway().list(request);
+        expect(
+          page.diagnostics.single.code,
+          StarCraftPlacementCatalogDiagnosticCodes.installationPathInvalid,
+        );
+      },
+      skip: !Platform.isWindows,
+    );
     test(
       'unit-sprite catalog reuses validated Unit metadata with distinct keys',
       () async {

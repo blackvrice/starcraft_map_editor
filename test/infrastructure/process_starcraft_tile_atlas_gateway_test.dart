@@ -51,31 +51,37 @@ void main() {
       );
     }
 
-    test('validates a binary atlas returned by a real process', () async {
-      final result = await createGateway().render(requestFor('StarCraft'));
+    test(
+      'validates a binary atlas returned by a real process',
+      () async {
+        final result = await createGateway().render(requestFor('StarCraft'));
 
-      expect(
-        result.isSuccess,
-        isTrue,
-        reason: result.diagnostics
-            .map((diagnostic) => '${diagnostic.code}: ${diagnostic.rawDetails}')
-            .join('\n'),
-      );
-      expect(result.rawValues, [0, 1, 0x4000]);
-      expect(result.unsupportedRawValues, [0x5000]);
-      expect(result.tileSize, 32);
-      expect(result.columns, 3);
-      expect(result.rows, 1);
-      expect(result.rgbaBytes, hasLength(3 * 32 * 32 * 4));
-      expect(result.storageProduct, 's1');
-      expect(result.storageBuildNumber, 13515);
-      expect(result.helperVersion, '0.13.0');
-      expect(
-        result.cascLibRevision,
-        ProcessStarCraftTileAtlasGateway.cascLibRevision,
-      );
-      expect(result.totalAssetBytes, 1048576);
-    }, skip: !Platform.isWindows);
+        expect(
+          result.isSuccess,
+          isTrue,
+          reason: result.diagnostics
+              .map(
+                (diagnostic) => '${diagnostic.code}: ${diagnostic.rawDetails}',
+              )
+              .join('\n'),
+        );
+        expect(result.rawValues, [0, 1, 0x4000]);
+        expect(result.unsupportedRawValues, [0x5000]);
+        expect(result.tileSize, 32);
+        expect(result.columns, 3);
+        expect(result.rows, 1);
+        expect(result.rgbaBytes, hasLength(3 * 32 * 32 * 4));
+        expect(result.storageProduct, 's1');
+        expect(result.storageBuildNumber, 13515);
+        expect(result.helperVersion, '0.13.0');
+        expect(
+          result.cascLibRevision,
+          ProcessStarCraftTileAtlasGateway.cascLibRevision,
+        );
+        expect(result.totalAssetBytes, 1048576);
+      },
+      skip: !Platform.isWindows,
+    );
 
     test(
       'accepts an empty atlas when every raw value is unsupported',
@@ -136,38 +142,46 @@ void main() {
       }, skip: !Platform.isWindows);
     }
 
-    test('rejects excessive output and terminates a timeout', () async {
-      final excessive = await createGateway(
-        maximumProcessOutputBytes: 256,
-      ).render(requestFor('large-output'));
-      expect(
-        excessive.diagnostics.single.code,
-        StarCraftTileAtlasDiagnosticCodes.helperOutputLimitExceeded,
-      );
+    test(
+      'rejects excessive output and terminates a timeout',
+      () async {
+        final excessive = await createGateway(
+          maximumProcessOutputBytes: 256,
+        ).render(requestFor('large-output'));
+        expect(
+          excessive.diagnostics.single.code,
+          StarCraftTileAtlasDiagnosticCodes.helperOutputLimitExceeded,
+        );
 
-      final timedOut = await createGateway(
-        timeout: const Duration(milliseconds: 200),
-      ).render(requestFor('hang'));
-      expect(
-        timedOut.diagnostics.single.code,
-        StarCraftTileAtlasDiagnosticCodes.helperTimedOut,
-      );
-    }, skip: !Platform.isWindows);
+        final timedOut = await createGateway(
+          timeout: const Duration(milliseconds: 200),
+        ).render(requestFor('hang'));
+        expect(
+          timedOut.diagnostics.single.code,
+          StarCraftTileAtlasDiagnosticCodes.helperTimedOut,
+        );
+      },
+      skip: !Platform.isWindows,
+    );
 
-    test('rejects a relative installation without starting a helper', () async {
-      final request = StarCraftTileAtlasRequest(
-        installationPath: 'relative/StarCraft',
-        tileset: StarCraftTilesetAssetSet.badlands,
-        rawValues: const [0],
-      );
+    test(
+      'rejects a relative installation without starting a helper',
+      () async {
+        final request = StarCraftTileAtlasRequest(
+          installationPath: 'relative/StarCraft',
+          tileset: StarCraftTilesetAssetSet.badlands,
+          rawValues: const [0],
+        );
 
-      final result = await createGateway().render(request);
+        final result = await createGateway().render(request);
 
-      expect(
-        result.diagnostics.single.code,
-        StarCraftTileAtlasDiagnosticCodes.installationPathInvalid,
-      );
-    }, skip: !Platform.isWindows);
+        expect(
+          result.diagnostics.single.code,
+          StarCraftTileAtlasDiagnosticCodes.installationPathInvalid,
+        );
+      },
+      skip: !Platform.isWindows,
+    );
   });
 }
 
