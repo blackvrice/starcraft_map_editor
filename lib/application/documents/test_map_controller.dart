@@ -2,6 +2,7 @@ import '../eud/eud_build_controller.dart';
 import '../ports/eud_compiler_models.dart';
 import 'map_test_artifact.dart';
 import 'save_map_controller.dart';
+import 'acceptance_record.dart';
 
 /// Runs the existing save/build command and accepts only this attempt's output.
 final class TestMapController {
@@ -14,6 +15,7 @@ final class TestMapController {
       MapTestArtifact artifact,
       MapOutputStatus status,
       Future<bool> Function() openFolder,
+      Future<String?> Function(Observation) record,
     })?
   >
   run(
@@ -63,22 +65,28 @@ final class TestMapController {
           session.sourceFingerprint == artifact.fingerprint;
     }
 
-    final status = await artifact.checkOutput(
+    final status = await artifact.checkForTest(
       saves.fingerprintGateway,
       isCurrent: current,
     );
+    Future<bool> verified() async =>
+        status == MapOutputStatus.matches &&
+        await artifact.checkForTest(
+              saves.fingerprintGateway,
+              isCurrent: current,
+            ) ==
+            MapOutputStatus.matches &&
+        current();
+
+    Future<String?> record(Observation observation) async {
+      final store = saves.observations;
+      if (store == null || !await verified()) return null;
+      return store.append(artifact, observation);
+    }
+
     Future<bool> openFolder() async {
       final open = saves.openOutputFolder;
-      if (open == null ||
-          status != MapOutputStatus.matches ||
-          await artifact.checkOutput(
-                saves.fingerprintGateway,
-                isCurrent: current,
-              ) !=
-              MapOutputStatus.matches ||
-          !current()) {
-        return false;
-      }
+      if (open == null || !await verified()) return false;
       try {
         return await open(artifact.path);
       } on Exception {
@@ -86,6 +94,11 @@ final class TestMapController {
       }
     }
 
-    return (artifact: artifact, status: status, openFolder: openFolder);
+    return (
+      artifact: artifact,
+      status: status,
+      openFolder: openFolder,
+      record: record,
+    );
   }
 }

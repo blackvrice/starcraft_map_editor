@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'document_path_lease.dart';
 import 'map_test_artifact.dart';
+import 'acceptance_record.dart';
 
 import '../../domain/chk/chk.dart';
 import '../../domain/chk/typed/chk_trigger_editor.dart';
@@ -102,6 +103,7 @@ class SaveMapController {
     required this.operationProgressController,
     this.reserveDestination,
     this.openOutputFolder,
+    this.observations,
     this.rawChkEncoder = const RawChkEncoder(),
     this.rawChkParser = const RawChkParser(),
     this.metadataViewDecoder = const ChkMetadataViewDecoder(),
@@ -127,6 +129,7 @@ class SaveMapController {
   final MapFileFingerprintGateway fingerprintGateway;
   final MapSaveFileGateway saveFileGateway;
   final Future<bool> Function(String path)? openOutputFolder;
+  final AcceptanceStore? observations;
   final OpenMapController openMapController;
   final OperationProgressController operationProgressController;
   final RawChkEncoder rawChkEncoder;

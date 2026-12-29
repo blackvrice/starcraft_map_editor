@@ -619,6 +619,49 @@ class AppLocalizationsEn extends AppLocalizations {
   String get menuTestMap => 'Test';
 
   @override
+  String get recordTest => 'Record test result';
+
+  @override
+  String get obScenario => 'Scenario ID';
+
+  @override
+  String get obEnvironment => 'Environment (game version, single/multiplayer)';
+
+  @override
+  String get obExpected => 'Expected';
+
+  @override
+  String get obObserved => 'Observed';
+
+  @override
+  String get obEvidence => 'Evidence (steps or reference)';
+
+  @override
+  String get obResult => 'Result';
+
+  @override
+  String get obPassed => 'Passed';
+
+  @override
+  String get obFailed => 'Failed';
+
+  @override
+  String get obInconclusive => 'Inconclusive';
+
+  @override
+  String get obRequired => 'Required.';
+
+  @override
+  String get obSave => 'Save locally';
+
+  @override
+  String get obSaved => 'Observation saved to';
+
+  @override
+  String get obError =>
+      'Could not save locally. Check the storage location and permissions.';
+
+  @override
   String get testOpenFolder => 'Open output folder';
 
   @override

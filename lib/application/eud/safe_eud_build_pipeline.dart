@@ -529,6 +529,22 @@ final class SafeEudBuildPipeline implements EudBuildGateway {
             toolVersion: plan.tool.version,
             base: inputFingerprintAtStart,
             entry: sourceFingerprintAtStart,
+            inputsCurrent: () async {
+              final config = plan.configuration;
+              if (!config.settingsOnly && config.sourceRevisions.isEmpty) {
+                return false;
+              }
+              await buildFileGateway.validateInputs(config);
+              if (await fingerprintGateway.fingerprint(config.baseMapPath) !=
+                  inputFingerprintAtStart) {
+                return false;
+              }
+              return config.settingsOnly ||
+                  await fingerprintGateway.fingerprint(
+                        config.entrySourcePath,
+                      ) ==
+                      sourceFingerprintAtStart;
+            },
           ),
           buildId: plan.buildId,
           exitCode: 0,

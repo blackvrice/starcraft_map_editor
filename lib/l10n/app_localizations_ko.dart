@@ -604,6 +604,48 @@ class AppLocalizationsKo extends AppLocalizations {
   String get menuTestMap => '테스트';
 
   @override
+  String get recordTest => '테스트 결과 기록';
+
+  @override
+  String get obScenario => '시나리오 ID';
+
+  @override
+  String get obEnvironment => '환경 (게임 버전, 싱글/멀티)';
+
+  @override
+  String get obExpected => '기대값';
+
+  @override
+  String get obObserved => '관찰값';
+
+  @override
+  String get obEvidence => '근거 (재현 절차 또는 자료 위치)';
+
+  @override
+  String get obResult => '판정';
+
+  @override
+  String get obPassed => '통과';
+
+  @override
+  String get obFailed => '실패';
+
+  @override
+  String get obInconclusive => '판정 보류';
+
+  @override
+  String get obRequired => '필수 항목입니다.';
+
+  @override
+  String get obSave => '로컬에 저장';
+
+  @override
+  String get obSaved => '관찰 기록 저장 위치';
+
+  @override
+  String get obError => '로컬 기록을 저장하지 못했습니다. 저장 위치와 권한을 확인하세요.';
+
+  @override
   String get testOpenFolder => '결과 폴더 열기';
 
   @override

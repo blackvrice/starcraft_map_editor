@@ -23,8 +23,10 @@ final class MapTestArtifact {
     required EudToolVersion toolVersion,
     required MapFileFingerprint base,
     required MapFileFingerprint? entry,
+    required Future<bool> Function() inputsCurrent,
   }) : kind = MapArtifactKind.eud,
        build = (
+         inputsCurrent: inputsCurrent,
          id: buildId,
          toolVersion: toolVersion,
          base: base,
@@ -32,11 +34,29 @@ final class MapTestArtifact {
        );
 
   final MapArtifactKind kind;
+
+  Future<MapOutputStatus> checkForTest(
+    MapFileFingerprintGateway files, {
+    required bool Function() isCurrent,
+  }) async {
+    if (!isCurrent()) return MapOutputStatus.stale;
+    try {
+      final inputsCurrent = build?.inputsCurrent;
+      if (inputsCurrent != null && !await inputsCurrent()) {
+        return MapOutputStatus.stale;
+      }
+    } on Exception {
+      return MapOutputStatus.unavailable;
+    }
+    return checkOutput(files, isCurrent: isCurrent);
+  }
+
   final String path;
   final DateTime createdAtUtc;
   final MapFileFingerprint fingerprint;
   final ({
     String id,
+    Future<bool> Function() inputsCurrent,
     EudToolVersion toolVersion,
     MapFileFingerprint base,
     MapFileFingerprint? entry,

@@ -16,6 +16,47 @@ import 'package:starcraft_map_editor/domain/diagnostics/editor_diagnostic.dart';
 void main() {
   group('SafeEudBuildPipeline', () {
     test(
+      'test handoff rechecks dependency set, base and entry after promotion',
+      () async {
+        final files = _FakeEudBuildFileGateway(
+          destinationStates: [false, false],
+        )..failValidationAt = 6;
+        final inputs = _successFingerprints();
+        final pipeline = _pipeline(
+          files: files,
+          fingerprints: inputs,
+          compiler: _FakeCompilerGateway.success(),
+        );
+        final events = await pipeline
+            .build(
+              _plan(
+                sourceRevisions: {'main.eps': 'a' * 64, 'util.eps': 'b' * 64},
+              ),
+            )
+            .toList();
+        final artifact = events.last.artifact!;
+        inputs._results[_basePath]!.addAll([
+          _fingerprint('1'),
+          _fingerprint('9'),
+          _fingerprint('1'),
+        ]);
+        inputs._results[_entryPath]!.addAll([
+          _fingerprint('2'),
+          _fingerprint('9'),
+        ]);
+        final outputs = _FakeFingerprintGateway({
+          _outputPath: [artifact.fingerprint],
+        });
+        Future<MapOutputStatus> check() =>
+            artifact.checkForTest(outputs, isCurrent: () => true);
+        expect(await check(), MapOutputStatus.matches);
+        expect(await check(), MapOutputStatus.stale);
+        expect(await check(), MapOutputStatus.stale);
+        expect(await check(), MapOutputStatus.unavailable);
+        expect(files.validateCalls, 6);
+      },
+    );
+    test(
       'dependency changes after compilation prevent output promotion',
       () async {
         final files = _FakeEudBuildFileGateway(
@@ -193,6 +234,10 @@ void main() {
       expect(artifact.build!.id, 'safe-build');
       expect(artifact.build!.base, _fingerprint('1'));
       expect(artifact.build!.entry, _fingerprint('2'));
+      expect(
+        await artifact.checkForTest(fingerprints, isCurrent: () => true),
+        MapOutputStatus.stale,
+      );
       final outputs = _FakeFingerprintGateway({
         _outputPath: [
           _fingerprint('3', sizeBytes: 512),

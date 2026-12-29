@@ -1,4 +1,7 @@
 import 'dart:io';
+import 'dart:convert';
+import 'package:starcraft_map_editor/application/documents/acceptance_record.dart';
+import 'package:starcraft_map_editor/infrastructure/filesystem/local_acceptance_store.dart';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:starcraft_map_editor/application/documents/save_map_controller.dart';
@@ -26,6 +29,9 @@ void main() {
           hashes = LocalMapFileFingerprintGateway();
       final opened = <String>[];
       final f = MultiMapFixture(
+        observations: LocalAcceptanceStore(
+          Directory('${root.path}/observations'),
+        ),
         openOutputFolder: (path) async {
           opened.add(path);
           return true;
@@ -141,9 +147,30 @@ void main() {
       expect(checked!.status, MapOutputStatus.matches);
       expect(checked.artifact.path, output);
       expect(checked.artifact.build, isNull);
+      final observation = Observation(
+        scenario: 'R04',
+        environment: '테스트 환경',
+        expected: '목표',
+        observed: '모의 결과',
+        evidence: 'fixture',
+        result: ObservationResult.inconclusive,
+      );
+      final first = await checked.record(observation);
+      final second = await checked.record(observation);
+      expect(second, isNotNull);
+      expect(second, isNot(first));
+      final data =
+          jsonDecode(await File(first!).readAsString()) as Map<String, dynamic>;
+      expect(data['sha256'], checked.artifact.fingerprint.sha256Digest);
+      expect(data['scenario'], 'R04');
+      expect(data['result'], 'inconclusive');
+      expect(data['observed'], '모의 결과');
+      expect(data.containsKey('path'), isFalse);
+      expect(await hashes.fingerprint(output), checked.artifact.fingerprint);
       expect(await checked.openFolder(), isTrue);
       expect(opened, [output]);
       final moved = await File(output).rename('$output.moved');
+      expect(await checked.record(observation), isNull);
       expect(await checked.openFolder(), isFalse);
       expect(opened, [output]);
       await moved.rename(output);
@@ -195,6 +222,7 @@ void main() {
       );
       expect(await hashes.fingerprint(originalA), hashA);
       expect(await hashes.fingerprint(originalB), hashB);
+      expect(await checked.record(observation), isNull);
       expect(await checked.openFolder(), isFalse);
       expect(opened, [output]);
     },

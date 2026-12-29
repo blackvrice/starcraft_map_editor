@@ -1178,6 +1178,90 @@ abstract class AppLocalizations {
   /// **'Test'**
   String get menuTestMap;
 
+  /// No description provided for @recordTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Record test result'**
+  String get recordTest;
+
+  /// No description provided for @obScenario.
+  ///
+  /// In en, this message translates to:
+  /// **'Scenario ID'**
+  String get obScenario;
+
+  /// No description provided for @obEnvironment.
+  ///
+  /// In en, this message translates to:
+  /// **'Environment (game version, single/multiplayer)'**
+  String get obEnvironment;
+
+  /// No description provided for @obExpected.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected'**
+  String get obExpected;
+
+  /// No description provided for @obObserved.
+  ///
+  /// In en, this message translates to:
+  /// **'Observed'**
+  String get obObserved;
+
+  /// No description provided for @obEvidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Evidence (steps or reference)'**
+  String get obEvidence;
+
+  /// No description provided for @obResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Result'**
+  String get obResult;
+
+  /// No description provided for @obPassed.
+  ///
+  /// In en, this message translates to:
+  /// **'Passed'**
+  String get obPassed;
+
+  /// No description provided for @obFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get obFailed;
+
+  /// No description provided for @obInconclusive.
+  ///
+  /// In en, this message translates to:
+  /// **'Inconclusive'**
+  String get obInconclusive;
+
+  /// No description provided for @obRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Required.'**
+  String get obRequired;
+
+  /// No description provided for @obSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save locally'**
+  String get obSave;
+
+  /// No description provided for @obSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Observation saved to'**
+  String get obSaved;
+
+  /// No description provided for @obError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save locally. Check the storage location and permissions.'**
+  String get obError;
+
   /// No description provided for @testOpenFolder.
   ///
   /// In en, this message translates to:

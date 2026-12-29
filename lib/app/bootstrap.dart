@@ -2,6 +2,11 @@ import '../infrastructure/assets/process_terrain_connection_snapshot_gateway.dar
 import '../application/documents/isom_fill_controller.dart';
 import '../application/documents/autosave_controller.dart';
 import '../infrastructure/filesystem/local_recovery_store.dart';
+import '../infrastructure/filesystem/local_acceptance_store.dart';
+import '../infrastructure/filesystem/local_failure_log.dart';
+import 'dart:io' show Directory, Platform;
+import 'dart:ui' show PlatformDispatcher;
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import '../infrastructure/filesystem/windows_output_folder.dart';
 import 'dart:async';
 import '../infrastructure/compiler/isolate_trigger_script_gateway.dart';
@@ -61,6 +66,29 @@ import '../application/eud/reserved_eud_build_gateway.dart';
 
 void bootstrap() {
   WidgetsFlutterBinding.ensureInitialized();
+  if (kReleaseMode && Platform.isWindows) {
+    final root = Platform.environment['LOCALAPPDATA'];
+    if (root != null && root.isNotEmpty) {
+      final failures = LocalFailureLog(
+        Directory('$root/blackvrice/StarCraftMapEditor/failures'),
+      );
+      final framework = FlutterError.onError;
+      FlutterError.onError = (details) {
+        failures.capture(
+          FailureOrigin.framework,
+          details.exception,
+          details.stack,
+        );
+        framework?.call(details);
+      };
+      final dispatcher = PlatformDispatcher.instance;
+      final previous = dispatcher.onError;
+      dispatcher.onError = (error, stack) {
+        failures.capture(FailureOrigin.dispatcher, error, stack);
+        return previous?.call(error, stack) ?? false;
+      };
+    }
+  }
 
   final settingsStore = JsonFileSettingsStore.forCurrentUser();
   final brushLibrary = TerrainBrushLibrary(
@@ -84,6 +112,7 @@ void bootstrap() {
   const filePicker = MethodChannelMapFilePicker();
   final saveFiles = LocalMapSaveFileGateway();
   final recoveryStore = LocalRecoveryStore.forCurrentUser();
+  final observations = LocalAcceptanceStore.forCurrentUser();
   late final DocumentWorkspaceController<EditorAppDependencies> workspace;
 
   WorkspaceDocument<EditorAppDependencies> createDocument(String id) {
@@ -221,6 +250,7 @@ void bootstrap() {
     );
     final saveMapController = SaveMapController(
       openOutputFolder: openWindowsOutputFolder,
+      observations: observations,
       archiveGateway: archiveGateway,
       filePicker: filePicker,
       fingerprintGateway: fingerprintGateway,

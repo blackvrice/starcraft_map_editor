@@ -61,6 +61,7 @@ import '../../domain/terrain/terrain_tile_display_value.dart';
 import '../eud_editor/eud_build_steps.dart';
 import '../eud_editor/source_workspace_pane.dart';
 import '../localization/l10n.dart';
+import 'observation_dialog.dart';
 import '../localization/editor_message_localization.dart';
 import '../map_canvas/map_canvas.dart';
 import '../map_canvas/object_sprite_texture_controller.dart';
@@ -877,6 +878,16 @@ class _EditorShellState extends State<EditorShell> with WidgetsBindingObserver {
           ),
         ),
         actions: [
+          if (result.status == MapOutputStatus.matches &&
+              saves.observations != null)
+            TextButton(
+              onPressed: () => showDialog<void>(
+                context: dialog,
+                barrierDismissible: false,
+                builder: (_) => ObservationDialog(record: result.record),
+              ),
+              child: Text(l.recordTest),
+            ),
           if (result.status == MapOutputStatus.matches &&
               saves.openOutputFolder != null)
             TextButton(
