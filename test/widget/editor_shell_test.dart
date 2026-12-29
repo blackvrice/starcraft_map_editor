@@ -77,24 +77,42 @@ Future<void> _chooseCheckbox(
 }
 
 void main() {
-  testWidgets('high contrast start screen at 100, 150 and 200 percent DPI', (
+  testWidgets('live contrast and DPI changes preserve the editor on return', (
     tester,
   ) async {
     final platform = tester.binding.platformDispatcher;
-    platform.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
-      highContrast: true,
-    );
     addTearDown(platform.clearAccessibilityFeaturesTestValue);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
-    for (final scale in [1.0, 1.5, 2.0]) {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 720);
+    await tester.pumpWidget(_createTestApp());
+    await tester.pumpAndSettle();
+    final editor = tester.element(find.byType(Scaffold).first);
+    final original = Theme.of(editor).colorScheme.surface;
+    expect(original, isNot(Colors.black));
+    for (final (scale, contrast) in [
+      (1.0, true),
+      (1.5, true),
+      (2.0, true),
+      (2.0, false),
+      (1.5, false),
+      (1.0, false),
+    ]) {
+      platform.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(
+        highContrast: contrast,
+      );
       tester.view.devicePixelRatio = scale;
       tester.view.physicalSize = const Size(1280, 720) * scale;
-      if (scale == 1) await tester.pumpWidget(_createTestApp());
       await tester.pumpAndSettle();
-      final theme = Theme.of(tester.element(find.byType(Scaffold).first));
-      expect(theme.colorScheme.surface, Colors.black);
-      expect(theme.colorScheme.onSurface, Colors.white);
+      expect(tester.element(find.byType(Scaffold).first), same(editor));
+      final media = MediaQuery.of(editor);
+      expect(media.highContrast, contrast);
+      expect(media.devicePixelRatio, scale);
+      expect(media.size, const Size(1280, 720));
+      final theme = Theme.of(editor);
+      expect(theme.colorScheme.surface, contrast ? Colors.black : original);
+      if (contrast) expect(theme.colorScheme.onSurface, Colors.white);
       expect(tester.takeException(), isNull);
     }
   });

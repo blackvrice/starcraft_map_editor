@@ -1,0 +1,144 @@
+param([ValidateRange(0,600)][int]$ObserveSeconds=0,[switch]$CycleHighContrast)
+$ErrorActionPreference='Stop'
+Add-Type -AssemblyName System.Windows.Forms
+if (-not ('M8Windows' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class M8Windows {
+    [StructLayout(LayoutKind.Sequential)] private struct Contrast {
+        public uint size, flags;
+        public IntPtr scheme;
+    }
+    [DllImport("user32.dll", EntryPoint="SystemParametersInfoW", SetLastError=true)]
+    private static extern bool Parameters(uint action, uint size, ref Contrast data, uint options);
+    private static Contrast Read() {
+        var data=new Contrast {size=(uint)Marshal.SizeOf(typeof(Contrast))};
+        if(!Parameters(0x42,data.size,ref data,0)) throw new System.ComponentModel.Win32Exception();
+        return data;
+    }
+    public static bool HighContrast() { return (Read().flags & 1)!=0; }
+    public static void SetContrast(bool enabled) {
+        var data=Read();
+        if(((data.flags & 1)!=0)==enabled) return;
+        data.scheme=IntPtr.Zero;
+        data.flags=enabled ? data.flags | 1u : data.flags & ~1u;
+        // Notify applications without requesting persistence to the profile.
+        if(!Parameters(0x43,data.size,ref data,2)) throw new System.ComponentModel.Win32Exception();
+    }
+    private delegate bool Callback(IntPtr window, IntPtr data);
+    [DllImport("user32.dll")] private static extern bool EnumWindows(Callback callback, IntPtr data);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
+    [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr window, out Rect rect);
+    [StructLayout(LayoutKind.Sequential)] private struct Rect {public int left,top,right,bottom;}
+    [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr window);
+    [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hwnd,IntPtr after,int x,int y,int w,int h,uint flags);
+    public static IntPtr Find(uint owner) {
+        IntPtr result=IntPtr.Zero;
+        EnumWindows((hwnd,data)=>{
+            uint pid; Rect r;
+            GetWindowThreadProcessId(hwnd,out pid);
+            if(pid==owner && GetClientRect(hwnd,out r) && r.right>300 && r.bottom>200){
+                result=hwnd;
+                return false;
+            }
+            return true;
+        },IntPtr.Zero);
+        return result;
+    }
+    public static bool Move(IntPtr hwnd,uint owner,int x,int y){
+        uint pid; GetWindowThreadProcessId(hwnd,out pid);
+        return pid==owner && SetWindowPos(hwnd,IntPtr.Zero,x,y,0,0,0x15);
+    }
+}
+'@
+}
+
+function Read-EditorDisplaySample {
+    param($Window,$Process,$Directory,[int]$Index)
+    $target=Join-Path $Directory "$Index.json"
+    New-Item -ItemType File -Path (Join-Path $Directory "$Index.request") | Out-Null
+    for ($attempt=0;$attempt -lt 100;$attempt++) {
+        if ($Process.HasExited) { throw 'Editor exited before the display sample' }
+        if (Test-Path -LiteralPath $target) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    $sample=Get-Content -LiteralPath $target -Raw | ConvertFrom-Json
+    $dpi=[M8Windows]::GetDpiForWindow($Window)
+    $contrast=[M8Windows]::HighContrast()
+    $sample | Add-Member nativeDpi $dpi
+    $sample | Add-Member nativeContrast $contrast
+    $sample | Add-Member monitor ([System.Windows.Forms.Screen]::FromHandle($Window).DeviceName)
+    $sample | Add-Member matches ($sample.pid -eq $Process.Id -and $dpi -gt 0 -and
+        $sample.viewDpi -eq $dpi -and $sample.mediaDpi -eq $dpi -and
+        $sample.platformContrast -eq $contrast -and $sample.mediaContrast -eq $contrast -and
+        $sample.contrastTheme -eq $contrast -and $sample.errors -eq 0)
+    return $sample
+}
+
+Push-Location (Split-Path $PSScriptRoot -Parent)
+$old=$env:M8_DISPLAY_PROBE
+$app=$null
+$oldContext=[IntPtr]::Zero
+try {
+    $folder=New-Item -ItemType Directory -Path ".dart_tool/display-$([guid]::NewGuid())"
+    $env:M8_DISPLAY_PROBE=$folder.FullName
+    Write-Host "Reports in $($folder.FullName)"
+    flutter build windows --release --no-pub --target tool/windows_display_probe.dart
+    if ($LASTEXITCODE) {throw 'Probe build failed'}
+    $oldContext=[M8Windows]::SetThreadDpiAwarenessContext([IntPtr](-4))
+    if ($oldContext -eq [IntPtr]::Zero) {throw 'PerMonitorV2 unavailable'}
+    $exe=(Resolve-Path build/windows/x64/runner/Release/starcraft_map_editor.exe).Path
+    $app=Start-Process -FilePath $exe -WindowStyle Hidden -PassThru
+    for($attempt=0;$attempt -lt 100;$attempt++){
+        $window=[M8Windows]::Find($app.Id)
+        if ($window -ne [IntPtr]::Zero) {break}
+        Start-Sleep -Milliseconds 100
+    }
+    if ($window -eq [IntPtr]::Zero) {throw 'No editor window'}
+    $screens=@([System.Windows.Forms.Screen]::AllScreens | Sort-Object Primary -Descending)
+    $samples=@()
+    foreach($screen in $screens){
+        if (![M8Windows]::Move($window,$app.Id,($screen.Bounds.X+10),($screen.Bounds.Y+10))) {throw 'Move failed'}
+        Start-Sleep -Milliseconds 1200
+        $sample=Read-EditorDisplaySample $window $app $folder.FullName $samples.Count
+        $samples+=$sample
+        if($sample.monitor -ne $screen.DeviceName){throw 'Window did not reach target monitor'}
+    }
+    if ($CycleHighContrast) {
+        if ([M8Windows]::HighContrast()) {throw 'Refusing to disable an existing high contrast preference'}
+        try {
+            [M8Windows]::SetContrast($true)
+            Start-Sleep -Seconds 3
+            if (![M8Windows]::HighContrast()) {throw 'Windows did not enable high contrast'}
+            $samples+=Read-EditorDisplaySample $window $app $folder.FullName $samples.Count
+        } finally {
+            [M8Windows]::SetContrast($false)
+            Start-Sleep -Seconds 3
+            if ([M8Windows]::HighContrast()) {
+                [M8Windows]::SetContrast($false)
+                if ([M8Windows]::HighContrast()) {throw 'High contrast restoration failed'}
+            }
+        }
+        $samples+=Read-EditorDisplaySample $window $app $folder.FullName $samples.Count
+    }
+    $until=[DateTime]::UtcNow.AddSeconds($ObserveSeconds)
+    while([DateTime]::UtcNow -lt $until){
+        Start-Sleep -Milliseconds 1000
+        $samples+=Read-EditorDisplaySample $window $app $folder.FullName $samples.Count
+    }
+    $samples | ConvertTo-Json -AsArray -Depth 4 | Set-Content (Join-Path $folder.FullName 'samples.json')
+    $samples | Format-Table monitor,nativeDpi,mediaDpi,nativeContrast,contrastTheme,errors,matches
+    if ($samples.matches -contains $false) {throw 'Display mismatch detected'}
+    if (@($samples.nativeDpi | Sort-Object -Unique).Count -lt 2) {Write-Warning 'DPI transition unobserved'}
+    if (@($samples.nativeContrast | Sort-Object -Unique).Count -lt 2) {Write-Warning 'Contrast transition unobserved'}
+} finally {
+    if ($oldContext -ne [IntPtr]::Zero) {[void][M8Windows]::SetThreadDpiAwarenessContext($oldContext)}
+    if ($app -and !$app.HasExited) {if (!$app.CloseMainWindow()) {Stop-Process -InputObject $app}}
+    $env:M8_DISPLAY_PROBE=$old
+    try {
+        flutter build windows --release --no-pub --target lib/main.dart
+        if ($LASTEXITCODE) {throw 'Normal app restore failed'}
+    } finally {Pop-Location}
+}
