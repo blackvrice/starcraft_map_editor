@@ -48,7 +48,9 @@ import 'basic_editing_fixture.dart';
 import 'new_map_harness.dart';
 
 class MultiMapFixture {
+  final Future<bool> Function(String)? openOutputFolder;
   MultiMapFixture({
+    this.openOutputFolder,
     MapArchiveGateway? archive,
     MapFileFingerprintGateway? fingerprints,
     MapSaveFileGateway? files,
@@ -98,6 +100,7 @@ class MultiMapFixture {
       operationProgressController: progress,
     );
     final saves = SaveMapController(
+      openOutputFolder: openOutputFolder,
       archiveGateway: archives,
       filePicker: picker,
       fingerprintGateway: hashes,

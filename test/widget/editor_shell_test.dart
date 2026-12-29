@@ -1762,6 +1762,62 @@ void main() {
   });
 
   testWidgets(
+    'ordinary test menu never builds EUD or presents a cancelled output',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final progress = OperationProgressController();
+      final settings = InMemorySettingsStore();
+      final recent = RecentProjectsService(settings);
+      final map = _createExtractedMap();
+      final open = OpenMapController(
+        archiveGateway: _FakeMapArchiveGateway(
+          MapArchiveOpenResult.success(map: map),
+        ),
+        filePicker: _FakeMapFilePicker(map.sourcePath),
+        fingerprintGateway: _FakeMapFileFingerprintGateway(),
+        recentProjectsService: recent,
+        operationProgressController: progress,
+      );
+      addTearDown(progress.dispose);
+      addTearDown(open.dispose);
+      await open.open();
+      var saved = 0, built = 0;
+      await tester.pumpWidget(
+        _createTestApp(
+          openMapController: open,
+          operationProgressController: progress,
+          recentProjectsService: recent,
+          settingsStore: settings,
+          dispatcher: EditorCommandDispatcher({
+            EditorCommandId.saveAs: (_) {
+              saved++;
+            },
+            EditorCommandId.buildEud: (_) {
+              built++;
+            },
+          }),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('menu-test-map')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<MenuItemButton>(find.byKey(const Key('test-eud-map')))
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.byKey(const Key('test-ordinary-map')));
+      await tester.pumpAndSettle();
+      expect((saved, built), (1, 0));
+      expect(find.byKey(const Key('map-test-result')), findsNothing);
+    },
+  );
+
+  testWidgets(
     'renders prepared StarCraft tiles and returns to fallback when assets clear',
     (tester) async {
       tester.view.devicePixelRatio = 1;

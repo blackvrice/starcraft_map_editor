@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:starcraft_map_editor/application/documents/map_test_artifact.dart';
 import 'package:starcraft_map_editor/application/eud/eud_build_configuration.dart';
 import 'package:starcraft_map_editor/application/eud/safe_eud_build_pipeline.dart';
 import 'package:starcraft_map_editor/application/ports/eud_build_file_gateway.dart';
@@ -182,6 +183,39 @@ void main() {
         EudBuildEventKind.succeeded,
       ]);
       expect(compiler.request?.settingsFilePath, _workspace.settingsFilePath);
+      expect(
+        events.take(events.length - 1).every((e) => e.artifact == null),
+        isTrue,
+      );
+      final artifact = events.last.artifact!;
+      expect(artifact.kind, MapArtifactKind.eud);
+      expect(artifact.path, _outputPath);
+      expect(artifact.build!.id, 'safe-build');
+      expect(artifact.build!.base, _fingerprint('1'));
+      expect(artifact.build!.entry, _fingerprint('2'));
+      final outputs = _FakeFingerprintGateway({
+        _outputPath: [
+          _fingerprint('3', sizeBytes: 512),
+          _fingerprint('4', sizeBytes: 512),
+          FileSystemException('gone'),
+          _fingerprint('3', sizeBytes: 512),
+        ],
+      });
+      for (final status in [
+        MapOutputStatus.matches,
+        MapOutputStatus.replaced,
+        MapOutputStatus.unavailable,
+      ]) {
+        expect(
+          await artifact.checkOutput(outputs, isCurrent: () => true),
+          status,
+        );
+      }
+      var checks = 0;
+      expect(
+        await artifact.checkOutput(outputs, isCurrent: () => ++checks == 1),
+        MapOutputStatus.stale,
+      );
       expect(files.promoteCalls, 1);
       expect(files.cleanupCalls, 1);
       expect(files.lastReplaceExisting, isFalse);
@@ -201,6 +235,7 @@ void main() {
       );
 
       final events = await pipeline.build(_plan()).toList();
+      expect(events.last.artifact, isNull);
 
       expect(events.map((event) => event.kind), [
         EudBuildEventKind.started,

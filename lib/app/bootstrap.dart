@@ -2,6 +2,7 @@ import '../infrastructure/assets/process_terrain_connection_snapshot_gateway.dar
 import '../application/documents/isom_fill_controller.dart';
 import '../application/documents/autosave_controller.dart';
 import '../infrastructure/filesystem/local_recovery_store.dart';
+import '../infrastructure/filesystem/windows_output_folder.dart';
 import 'dart:async';
 import '../infrastructure/compiler/isolate_trigger_script_gateway.dart';
 import '../infrastructure/compiler/process_eud_source_translation_gateway.dart';
@@ -219,6 +220,7 @@ void bootstrap() {
       loader: ObjectSpriteAtlasLoader(gateway: objectAtlasGateway),
     );
     final saveMapController = SaveMapController(
+      openOutputFolder: openWindowsOutputFolder,
       archiveGateway: archiveGateway,
       filePicker: filePicker,
       fingerprintGateway: fingerprintGateway,

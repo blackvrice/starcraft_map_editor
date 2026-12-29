@@ -1,5 +1,6 @@
 import '../../domain/diagnostics/editor_diagnostic.dart';
 import '../eud/eud_environment.dart';
+import '../documents/map_test_artifact.dart';
 import 'eud_tool_inspector.dart';
 
 enum EudBuildEventKind {
@@ -46,6 +47,7 @@ final class EudBuildRequest {
 
 final class EudBuildEvent {
   EudBuildEvent._({
+    this.artifact,
     required this.kind,
     required String buildId,
     this.text,
@@ -134,6 +136,7 @@ final class EudBuildEvent {
   }
 
   factory EudBuildEvent.succeeded({
+    MapTestArtifact? artifact,
     required String buildId,
     required int exitCode,
   }) {
@@ -146,12 +149,14 @@ final class EudBuildEvent {
     }
     return EudBuildEvent._(
       kind: EudBuildEventKind.succeeded,
+      artifact: artifact,
       buildId: buildId,
       exitCode: exitCode,
     );
   }
 
   final EudBuildEventKind kind;
+  final MapTestArtifact? artifact;
   final String buildId;
   final String? text;
   final EditorDiagnostic? diagnostic;

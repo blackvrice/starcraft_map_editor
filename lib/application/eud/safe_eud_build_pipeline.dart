@@ -6,6 +6,7 @@ import '../ports/eud_compiler_gateway.dart';
 import '../ports/eud_tool_inspector.dart';
 import '../ports/map_archive_gateway.dart';
 import '../ports/map_file_fingerprint_gateway.dart';
+import '../documents/map_test_artifact.dart';
 
 abstract final class EudBuildPipelineDiagnosticCodes {
   static const duplicateBuildId = 'EUD_BUILD_DUPLICATE_ID';
@@ -520,6 +521,15 @@ final class SafeEudBuildPipeline implements EudBuildGateway {
           );
         }
         terminalEvent = EudBuildEvent.succeeded(
+          artifact: MapTestArtifact.eud(
+            path: plan.configuration.outputMapPath,
+            fingerprint: outputFingerprint,
+            createdAtUtc: DateTime.now().toUtc(),
+            buildId: plan.buildId,
+            toolVersion: plan.tool.version,
+            base: inputFingerprintAtStart,
+            entry: sourceFingerprintAtStart,
+          ),
           buildId: plan.buildId,
           exitCode: 0,
         );

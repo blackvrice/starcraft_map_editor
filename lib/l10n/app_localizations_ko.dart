@@ -601,6 +601,29 @@ class AppLocalizationsKo extends AppLocalizations {
   String get menuFile => '파일';
 
   @override
+  String get menuTestMap => '테스트';
+
+  @override
+  String get testOpenFolder => '결과 폴더 열기';
+
+  @override
+  String get testFolderFailed => '결과 파일을 확인하거나 폴더를 열 수 없습니다. 다시 저장하거나 빌드하세요.';
+
+  @override
+  String get testOrdinaryMap => '테스트용 일반 맵 저장';
+
+  @override
+  String get testEudMap => '테스트용 EUD 맵 빌드';
+
+  @override
+  String get testMapManual =>
+      '생성한 결과물과 파일이 일치합니다. 스타크래프트에서 이 맵을 직접 열어 확인하세요. 게임 동작은 아직 검증되지 않았습니다.';
+
+  @override
+  String get testMapStale =>
+      '맵이나 프로젝트가 변경되었거나 출력 파일을 확인할 수 없습니다. 다시 저장하거나 빌드한 뒤 테스트하세요.';
+
+  @override
   String get menuNewMap => '새 맵…';
 
   @override

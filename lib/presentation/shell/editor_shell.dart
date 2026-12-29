@@ -35,6 +35,8 @@ import '../../application/commands/editor_command_dispatcher.dart';
 import '../../application/documents/open_map_controller.dart';
 import '../../application/documents/opened_map_session.dart';
 import '../../application/documents/save_map_controller.dart';
+import '../../application/documents/map_test_artifact.dart';
+import '../../application/documents/test_map_controller.dart';
 import '../../application/editing/object_editing_controller.dart';
 import '../../application/editing/object_palette_controller.dart';
 import '../../application/editing/object_properties.dart';
@@ -833,6 +835,72 @@ class _EditorShellState extends State<EditorShell> with WidgetsBindingObserver {
     _showSettingsWorkspace();
   }
 
+  Future<void> _testMap(MapArtifactKind kind) async {
+    final saves = widget.saveMapController;
+    final builds = widget.eudBuildController;
+    bool active() =>
+        mounted &&
+        widget.isDocumentActive &&
+        identical(widget.saveMapController, saves) &&
+        identical(widget.eudBuildController, builds);
+    final result = await TestMapController(saves, builds).run(
+      kind,
+      dispatch: () => _dispatch(
+        kind == MapArtifactKind.ordinary
+            ? EditorCommandId.saveAs
+            : EditorCommandId.buildEud,
+      ),
+      active: active,
+    );
+    if (!mounted || !active() || result == null) return;
+    final l = context.l10n;
+    final output = result.artifact;
+    await showDialog<void>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        key: const Key('map-test-result'),
+        title: Text(
+          kind == MapArtifactKind.ordinary ? l.testOrdinaryMap : l.testEudMap,
+        ),
+        content: SingleChildScrollView(
+          child: SelectableText(
+            result.status == MapOutputStatus.matches
+                ? [
+                    output.path,
+                    output.createdAtUtc.toLocal().toString(),
+                    'SHA-256  ${output.fingerprint.sha256Digest}',
+                    if (output.build case final build?)
+                      'euddraft ${build.toolVersion}',
+                    l.testMapManual,
+                  ].join('\n\n')
+                : l.testMapStale,
+          ),
+        ),
+        actions: [
+          if (result.status == MapOutputStatus.matches &&
+              saves.openOutputFolder != null)
+            TextButton(
+              onPressed: () async {
+                if (!await result.openFolder() && dialog.mounted) {
+                  Navigator.pop(dialog);
+                  if (mounted && active()) {
+                    ScaffoldMessenger.of(
+                      context,
+                    ).showSnackBar(SnackBar(content: Text(l.testFolderFailed)));
+                  }
+                }
+              },
+              child: Text(l.testOpenFolder),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: Text(l.editorClose),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _showSettingsWorkspace() {
     setState(() {
       _settingsVisited = true;
@@ -1107,6 +1175,12 @@ class _EditorShellState extends State<EditorShell> with WidgetsBindingObserver {
             child: Column(
               children: [
                 _EditorMenuBar(
+                  testOrdinary: saveAs == null
+                      ? null
+                      : () => _testMap(MapArtifactKind.ordinary),
+                  testEud: buildEud == null
+                      ? null
+                      : () => _testMap(MapArtifactKind.eud),
                   recovery: widget.autosaveController == null
                       ? null
                       : _showRecovery,
@@ -1400,6 +1474,8 @@ class _EditorShellState extends State<EditorShell> with WidgetsBindingObserver {
 
 class _EditorMenuBar extends StatelessWidget {
   const _EditorMenuBar({
+    required this.testOrdinary,
+    required this.testEud,
     this.recovery,
     this.autosaveSettings,
     this.prepareEud,
@@ -1444,6 +1520,7 @@ class _EditorMenuBar extends StatelessWidget {
   final VoidCallback? openUpgradeSettings;
   final VoidCallback? openTechSettings;
   final VoidCallback? openMapSettings;
+  final VoidCallback? testOrdinary, testEud;
   final VoidCallback? openUnitSettings;
   final VoidCallback? openForceSettings;
   final VoidCallback? openPlayerSettings;
@@ -1551,6 +1628,22 @@ class _EditorMenuBar extends StatelessWidget {
             MenuItemButton(onPressed: null, child: Text(l10n.menuClose)),
           ],
           child: Text(l10n.menuFile),
+        ),
+        SubmenuButton(
+          key: const Key('menu-test-map'),
+          menuChildren: [
+            MenuItemButton(
+              key: const Key('test-ordinary-map'),
+              onPressed: testOrdinary,
+              child: Text(l10n.testOrdinaryMap),
+            ),
+            MenuItemButton(
+              key: const Key('test-eud-map'),
+              onPressed: testEud,
+              child: Text(l10n.testEudMap),
+            ),
+          ],
+          child: Text(l10n.menuTestMap),
         ),
         SubmenuButton(
           menuChildren: [

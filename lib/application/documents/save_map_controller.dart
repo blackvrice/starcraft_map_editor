@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'document_path_lease.dart';
+import 'map_test_artifact.dart';
 
 import '../../domain/chk/chk.dart';
 import '../../domain/chk/typed/chk_trigger_editor.dart';
@@ -48,6 +49,7 @@ enum SaveMapStatus { idle, saved, failed }
 
 class SaveMapState {
   const SaveMapState._({
+    this.artifact,
     required this.status,
     required this.outputPath,
     required this.backupPath,
@@ -63,11 +65,13 @@ class SaveMapState {
       );
 
   SaveMapState.saved({
+    MapTestArtifact? artifact,
     required String savedPath,
     String? backupPath,
     required Iterable<EditorDiagnostic> diagnostics,
   }) : this._(
          status: SaveMapStatus.saved,
+         artifact: artifact,
          outputPath: savedPath,
          backupPath: backupPath,
          diagnostics: List.unmodifiable(diagnostics),
@@ -82,6 +86,7 @@ class SaveMapState {
       );
 
   final SaveMapStatus status;
+  final MapTestArtifact? artifact;
   final String? outputPath;
   final String? backupPath;
   final List<EditorDiagnostic> diagnostics;
@@ -96,6 +101,7 @@ class SaveMapController {
     required this.openMapController,
     required this.operationProgressController,
     this.reserveDestination,
+    this.openOutputFolder,
     this.rawChkEncoder = const RawChkEncoder(),
     this.rawChkParser = const RawChkParser(),
     this.metadataViewDecoder = const ChkMetadataViewDecoder(),
@@ -120,6 +126,7 @@ class SaveMapController {
   final MapFilePicker filePicker;
   final MapFileFingerprintGateway fingerprintGateway;
   final MapSaveFileGateway saveFileGateway;
+  final Future<bool> Function(String path)? openOutputFolder;
   final OpenMapController openMapController;
   final OperationProgressController operationProgressController;
   final RawChkEncoder rawChkEncoder;
@@ -148,7 +155,8 @@ class SaveMapController {
     bool replaceExisting = false,
   }) async {
     if (_isSaving) {
-      return _state;
+      // A second caller owns no result, even during post-save cleanup.
+      return const SaveMapState.idle();
     }
     final sourceSession = openMapController.state.session;
     if (sourceSession == null) {
@@ -176,6 +184,9 @@ class SaveMapController {
       );
     }
     _isSaving = true;
+    // A cancelled picker must not inherit a previous success or failure.
+    // Picker errors still publish their own failure in _selectDestinationPath.
+    _state = const SaveMapState.idle();
 
     MapSaveWorkspace? workspace;
     DocumentPathLease? pathLease;
@@ -780,6 +791,13 @@ class SaveMapController {
       );
       return _emit(
         SaveMapState.saved(
+          artifact: identical(adoptedState.session?.extractedMap, finalMap)
+              ? MapTestArtifact.ordinary(
+                  path: normalizedPath,
+                  fingerprint: verifiedOutputFingerprint,
+                  createdAtUtc: DateTime.now().toUtc(),
+                )
+              : null,
           savedPath: normalizedPath,
           backupPath: backupPath,
           diagnostics: saveDiagnostics,

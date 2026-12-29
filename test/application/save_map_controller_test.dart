@@ -76,6 +76,36 @@ void main() {
       await openMapController.dispose();
       await progressController.dispose();
     });
+    test(
+      'cancel and concurrent Save As never return the preceding output',
+      () async {
+        final saved = await saveMapController.saveAs();
+        expect(saved.status, SaveMapStatus.saved);
+        final pending = openMapController
+            .createNew(
+              NewMapOptions(rawTileValue: 32),
+              expectedSession: openMapController.state.session,
+            )
+            .session!;
+        filePicker.cancelSave = true;
+        final first = saveMapController.saveAs();
+        final duplicate = saveMapController.saveAs();
+        for (final result in [
+          await first,
+          await duplicate,
+          saveMapController.state,
+        ]) {
+          expect(result.status, SaveMapStatus.idle);
+          expect(result.outputPath, isNull);
+          expect(result.artifact, isNull);
+          expect(result.backupPath, isNull);
+        }
+        expect(openMapController.state.session, same(pending));
+        expect(pending.isDirty, isTrue);
+        expect(archiveGateway.writeRequests, hasLength(1));
+        expect(filePicker.saveSuggestedNames, hasLength(2));
+      },
+    );
     test('new map Save As never fingerprints a nonexistent source', () async {
       openMapController.createNew(
         NewMapOptions(rawTileValue: 32),
@@ -395,6 +425,7 @@ void main() {
         } else {
           expect(saved.status, SaveMapStatus.saved);
           expect(saveFileGateway.promotedDestination, saved.outputPath);
+          expect(saved.artifact, isNull);
           expect(
             saved.diagnostics.any(
               (d) => d.code == SaveMapDiagnosticCodes.newerEditsPreserved,
@@ -778,6 +809,7 @@ class _FakeMapFilePicker implements MapFilePicker {
 
   final String? openPath;
   final String? savePath;
+  bool cancelSave = false;
   final List<String> saveSuggestedNames = [];
 
   @override
@@ -786,7 +818,7 @@ class _FakeMapFilePicker implements MapFilePicker {
   @override
   Future<String?> pickSaveMapPath({required String suggestedName}) async {
     saveSuggestedNames.add(suggestedName);
-    return savePath;
+    return cancelSave ? null : savePath;
   }
 }
 

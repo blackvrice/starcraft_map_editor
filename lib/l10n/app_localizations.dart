@@ -1172,6 +1172,48 @@ abstract class AppLocalizations {
   /// **'File'**
   String get menuFile;
 
+  /// No description provided for @menuTestMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Test'**
+  String get menuTestMap;
+
+  /// No description provided for @testOpenFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Open output folder'**
+  String get testOpenFolder;
+
+  /// No description provided for @testFolderFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not verify the output or open its folder. Save or build again.'**
+  String get testFolderFailed;
+
+  /// No description provided for @testOrdinaryMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Save ordinary map for testing'**
+  String get testOrdinaryMap;
+
+  /// No description provided for @testEudMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Build EUD map for testing'**
+  String get testEudMap;
+
+  /// No description provided for @testMapManual.
+  ///
+  /// In en, this message translates to:
+  /// **'The file matched the verified output at the time shown. Open this map manually in StarCraft. Gameplay is unverified.'**
+  String get testMapManual;
+
+  /// No description provided for @testMapStale.
+  ///
+  /// In en, this message translates to:
+  /// **'The map or project changed, or the output could not be verified. Save or build again before testing.'**
+  String get testMapStale;
+
   /// No description provided for @menuNewMap.
   ///
   /// In en, this message translates to:

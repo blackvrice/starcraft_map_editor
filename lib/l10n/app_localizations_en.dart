@@ -616,6 +616,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get menuFile => 'File';
 
   @override
+  String get menuTestMap => 'Test';
+
+  @override
+  String get testOpenFolder => 'Open output folder';
+
+  @override
+  String get testFolderFailed =>
+      'Could not verify the output or open its folder. Save or build again.';
+
+  @override
+  String get testOrdinaryMap => 'Save ordinary map for testing';
+
+  @override
+  String get testEudMap => 'Build EUD map for testing';
+
+  @override
+  String get testMapManual =>
+      'The file matched the verified output at the time shown. Open this map manually in StarCraft. Gameplay is unverified.';
+
+  @override
+  String get testMapStale =>
+      'The map or project changed, or the output could not be verified. Save or build again before testing.';
+
+  @override
   String get menuNewMap => 'New Map…';
 
   @override
