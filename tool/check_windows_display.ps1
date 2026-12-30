@@ -77,6 +77,27 @@ function Read-EditorDisplaySample {
     return $sample
 }
 
+function Test-EditorPanelSamples($Samples) {
+    $keys=@('side-surface','map-workspace','output-surface','status-surface')
+    # The rail is absent when no document or project workspace is available.
+    if ($Samples.panels.'rail-surface') {$keys+='rail-surface'}
+    foreach ($key in $keys) {
+        $expected=if ($key -eq 'side-surface') {2} else {1}
+        $normal=$null
+        foreach ($sample in $Samples) {
+            $colors=$sample.panels.$key
+            if ($colors.Count -ne $expected) {throw "Missing or duplicate panel: $key"}
+            foreach ($color in $colors) {
+                if (($color -eq 4278190080) -ne $sample.nativeContrast) {throw "Contrast mismatch: $key"}
+            }
+            if (!$sample.nativeContrast) {
+                if ($null -eq $normal) {$normal=$colors -join ','}
+                if ($normal -ne ($colors -join ',')) {throw "Panel restoration failed: $key"}
+            }
+        }
+    }
+}
+
 Push-Location (Split-Path $PSScriptRoot -Parent)
 $old=$env:M8_DISPLAY_PROBE
 $app=$null
@@ -131,6 +152,7 @@ try {
     $samples | ConvertTo-Json -AsArray -Depth 4 | Set-Content (Join-Path $folder.FullName 'samples.json')
     $samples | Format-Table monitor,nativeDpi,mediaDpi,nativeContrast,contrastTheme,errors,matches
     if ($samples.matches -contains $false) {throw 'Display mismatch detected'}
+    Test-EditorPanelSamples $samples
     if (@($samples.nativeDpi | Sort-Object -Unique).Count -lt 2) {Write-Warning 'DPI transition unobserved'}
     if (@($samples.nativeContrast | Sort-Object -Unique).Count -lt 2) {Write-Warning 'Contrast transition unobserved'}
 } finally {

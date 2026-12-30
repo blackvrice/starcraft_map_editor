@@ -46,10 +46,23 @@ void main() {
       final theme = scaffold?.findAncestorWidgetOfExactType<Theme>()?.data;
       if (media == null || theme == null) return;
       final view = binding.platformDispatcher.views.single;
+      final panels = <String, List<int>>{};
+      void samplePanel(Element element) {
+        if (element.widget case ColoredBox(
+          :final key,
+          :final color,
+        ) when key is ValueKey<String>) {
+          (panels[key.value] ??= []).add(color.toARGB32());
+        }
+        element.visitChildren(samplePanel);
+      }
+
+      scaffold!.visitChildren(samplePanel);
       final report = {
         'pid': pid,
         'sample': next,
         'errors': errors,
+        'panels': panels,
         'viewDpi': view.devicePixelRatio * 96,
         'mediaDpi': media.devicePixelRatio * 96,
         'physical': [view.physicalSize.width, view.physicalSize.height],

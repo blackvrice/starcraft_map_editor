@@ -65,10 +65,36 @@ void main() {
       reason: FocusManager.instance.primaryFocus.toString(),
     );
     await press(LogicalKeyboardKey.enter);
+    const title = TextEditingValue(
+      text: '키보드 지도',
+      selection: TextSelection.collapsed(offset: 6),
+      composing: TextRange(start: 5, end: 6),
+    );
+    await tester.showKeyboard(find.byKey(const Key('new-map-title')));
+    tester.testTextInput.updateEditingValue(title);
+    await tester.pump();
+    await press(LogicalKeyboardKey.enter, ctrl: true);
+    expect(f.workspace.documents, hasLength(1));
+    tester.testTextInput.updateEditingValue(
+      title.copyWith(composing: TextRange.empty),
+    );
+    await tester.pump();
     await press(LogicalKeyboardKey.enter, ctrl: true);
     expect(f.workspace.documents, hasLength(2));
     final doc = f.workspace.active!;
     expect(doc.maps.state.session, isNotNull);
+    final platform = tester.binding.platformDispatcher;
+    addTearDown(platform.clearAccessibilityFeaturesTestValue);
+    for (final contrast in [true, false]) {
+      platform.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(
+        highContrast: contrast,
+      );
+      await tester.pumpAndSettle();
+      final rail = tester.widget<ColoredBox>(
+        find.byKey(const Key('rail-surface')),
+      );
+      expect(rail.color, contrast ? Colors.black : isNot(Colors.black));
+    }
     await press(LogicalKeyboardKey.f6);
     expect(find.byKey(const Key('map-canvas-focus')), findsOneWidget);
     await press(LogicalKeyboardKey.keyV);

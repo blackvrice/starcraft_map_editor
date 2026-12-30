@@ -103,6 +103,8 @@ class _NewMapDialogState extends State<NewMapDialog> {
   }
 
   Future<void> _create() async {
+    final composing = _title!.value.composing;
+    if (composing.isValid && !composing.isCollapsed) return;
     final l10n = context.l10n;
     setState(() {
       _creating = true;

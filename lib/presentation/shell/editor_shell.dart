@@ -2428,6 +2428,9 @@ class _EditorWorkspace extends StatelessWidget {
 /// Each destination shows an icon and a short label so the user does not need
 /// to recognise document tabs by file name alone. The keys match the former
 /// document tabs so existing automation keeps working.
+Color _surface(BuildContext context, Color normal) =>
+    MediaQuery.highContrastOf(context) ? Colors.black : normal;
+
 class _WorkspaceRail extends StatelessWidget {
   const _WorkspaceRail({
     required this.session,
@@ -2469,7 +2472,8 @@ class _WorkspaceRail extends StatelessWidget {
         key: const Key('workspace-rail'),
         width: 88,
         child: ColoredBox(
-          color: const Color(0xFF12161D),
+          key: const Key('rail-surface'),
+          color: _surface(context, const Color(0xFF12161D)),
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
             child: Column(
@@ -2578,7 +2582,10 @@ class _RailDestination extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final name = tooltip ?? label;
-    final foreground = selected
+    final contrast = MediaQuery.highContrastOf(context);
+    final foreground = contrast
+        ? (selected ? Colors.black : Colors.white)
+        : selected
         ? const Color(0xFFE1E8F3)
         : const Color(0xFF9AA5B8);
     return Tooltip(
@@ -2588,7 +2595,9 @@ class _RailDestination extends StatelessWidget {
         button: true,
         selected: selected,
         child: Material(
-          color: selected ? const Color(0xFF223450) : Colors.transparent,
+          color: selected
+              ? (contrast ? Colors.white : const Color(0xFF223450))
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
           child: InkWell(
             onTap: onPressed,
@@ -2604,7 +2613,9 @@ class _RailDestination extends StatelessWidget {
                       Icon(
                         icon,
                         size: 20,
-                        color: selected
+                        color: contrast
+                            ? foreground
+                            : selected
                             ? const Color(0xFF8EB5FF)
                             : const Color(0xFF778398),
                       ),
@@ -2692,7 +2703,8 @@ class _EditorPane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: const Color(0xFF151A22),
+      key: const Key('side-surface'),
+      color: _surface(context, const Color(0xFF151A22)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -2700,7 +2712,7 @@ class _EditorPane extends StatelessWidget {
             height: 38,
             alignment: Alignment.centerLeft,
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            color: const Color(0xFF1A202A),
+            color: _surface(context, const Color(0xFF1A202A)),
             child: Text(
               title,
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
@@ -2727,12 +2739,23 @@ class _EmptyPaneMessage extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 28, color: const Color(0xFF657086)),
+            Icon(
+              icon,
+              size: 28,
+              color: MediaQuery.highContrastOf(context)
+                  ? Colors.white
+                  : const Color(0xFF657086),
+            ),
             const SizedBox(height: 10),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Color(0xFF9AA5B8), fontSize: 13),
+              style: TextStyle(
+                color: MediaQuery.highContrastOf(context)
+                    ? Colors.white
+                    : const Color(0xFF9AA5B8),
+                fontSize: 13,
+              ),
             ),
           ],
         ),
@@ -2844,7 +2867,7 @@ class _MapWorkspace extends StatelessWidget {
     final l10n = context.l10n;
     return ColoredBox(
       key: const Key('map-workspace'),
-      color: const Color(0xFF101319),
+      color: _surface(context, const Color(0xFF101319)),
       child: Center(
         child: SingleChildScrollView(
           child: ConstrainedBox(
@@ -3020,7 +3043,7 @@ class _OpenedMapWorkspace extends StatelessWidget {
 
     return ColoredBox(
       key: const Key('map-workspace'),
-      color: const Color(0xFF101319),
+      color: _surface(context, const Color(0xFF101319)),
       child: LayoutBuilder(
         builder: (context, workspaceConstraints) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -5339,7 +5362,8 @@ class _OutputPanelState extends State<_OutputPanel> {
     return SizedBox(
       height: 150,
       child: ColoredBox(
-        color: const Color(0xFF151A22),
+        key: const Key('output-surface'),
+        color: _surface(context, const Color(0xFF151A22)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -5458,7 +5482,12 @@ class _OutputPanelTabButton extends StatelessWidget {
     return TextButton(
       onPressed: onPressed,
       style: TextButton.styleFrom(
-        foregroundColor: selected
+        backgroundColor: MediaQuery.highContrastOf(context) && selected
+            ? Colors.white
+            : null,
+        foregroundColor: MediaQuery.highContrastOf(context)
+            ? (selected ? Colors.black : Colors.white)
+            : selected
             ? const Color(0xFFE7EDF8)
             : const Color(0xFF8994A8),
         textStyle: TextStyle(
@@ -6041,7 +6070,8 @@ class _StatusBar extends StatelessWidget {
     return SizedBox(
       height: 28,
       child: ColoredBox(
-        color: const Color(0xFF1B4E8A),
+        key: const Key('status-surface'),
+        color: _surface(context, const Color(0xFF1B4E8A)),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Row(

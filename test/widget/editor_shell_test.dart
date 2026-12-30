@@ -113,6 +113,22 @@ void main() {
       final theme = Theme.of(editor);
       expect(theme.colorScheme.surface, contrast ? Colors.black : original);
       if (contrast) expect(theme.colorScheme.onSurface, Colors.white);
+      for (final key in [
+        'side-surface',
+        'map-workspace',
+        'output-surface',
+        'status-surface',
+      ]) {
+        final panels = tester.widgetList<ColoredBox>(find.byKey(Key(key)));
+        expect(panels, hasLength(key == 'side-surface' ? 2 : 1), reason: key);
+        for (final panel in panels) {
+          expect(
+            panel.color,
+            contrast ? Colors.black : isNot(Colors.black),
+            reason: key,
+          );
+        }
+      }
       expect(tester.takeException(), isNull);
     }
   });
