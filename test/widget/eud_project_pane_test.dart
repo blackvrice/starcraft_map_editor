@@ -22,10 +22,19 @@ void main() {
         EudOverride(field: 'unit.hasShield', targetId: 0, value: true),
       ]);
       final before = fixture.projects.project!.encode();
+      final platform = tester.binding.platformDispatcher;
+      addTearDown(platform.clearAccessibilityFeaturesTestValue);
+      platform.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+        highContrast: true,
+      );
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(body: EudProjectPane(workspace: fixture.workspace)),
         ),
+      );
+      expect(
+        tester.widget<Text>(find.text('Runtime unverified').first).style?.color,
+        Colors.black,
       );
       await tester.tap(find.byKey(const Key('eud-generation-preview')));
       await tester.pumpAndSettle();

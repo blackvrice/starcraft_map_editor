@@ -24,6 +24,35 @@ import 'package:starcraft_map_editor/l10n/app_localizations.dart';
 import 'package:starcraft_map_editor/domain/placement/object_placement_factory.dart';
 
 void main() {
+  testWidgets('high contrast distinguishes the selected catalog kind', (
+    tester,
+  ) async {
+    final fixture = await _fixture();
+    addTearDown(fixture.dispose);
+    final platform = tester.binding.platformDispatcher;
+    addTearDown(platform.clearAccessibilityFeaturesTestValue);
+    platform.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+      highContrast: true,
+    );
+    await _pumpPane(tester, fixture.controller);
+    final tab = find.byKey(const Key('placement-catalog-tab-doodad'));
+    Color? ink() => tester
+        .widget<Text>(find.descendant(of: tab, matching: find.byType(Text)))
+        .style
+        ?.color;
+    expect(ink(), Colors.white);
+    await tester.tap(tab);
+    await tester.pumpAndSettle();
+    expect(ink(), Colors.black);
+    expect(
+      tester
+          .widget<Material>(
+            find.descendant(of: tab, matching: find.byType(Material)).first,
+          )
+          .color,
+      Colors.white,
+    );
+  });
   testWidgets(
     'missing Doodad pixels explain preview failure without disabling placement',
     (tester) async {

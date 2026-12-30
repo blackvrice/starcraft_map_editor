@@ -42,6 +42,22 @@ Release를 빌드한다. 필수 실행 파일·리소스·고지와 EUD 목록 �
    `%LOCALAPPDATA%\blackvrice\StarCraftMapEditor`의 설정·복구·관찰 기록은
    별도로 유지한다. 이전 버전 폴더와 원본을 남겨 롤백할 수 있도록 한다.
 
+## 별도 폴더에서 읽기 전용 파일 검사
+
+PowerShell 7.4 이상의 Windows에서 저장소 없이도 `tool/check_windows_preview.ps1`
+파일과 신뢰할 수 있는 빌드의 ZIP, 별도로 확인한 SHA-256을 사용한다.
+아래에서 `$archive`와 `$expected`에는 각각 ZIP 경로와 검증값을 넣는다.
+
+```powershell
+./check_windows_preview.ps1 -Archive $archive -ExpectedSha256 $expected -TestRoot $env:TEMP -ReadOnlyFiles
+```
+
+검사 루트는 이미 존재하는 로컬 폴더여야 한다. 새 하위 폴더에 만든
+시험용 압축 해제본에만 읽기 전용 속성을 적용한다. 2026-12-30 개발 PC에서
+기존 프리뷰 0.1.0+1의 파일 115개, 고지 색인과 Flutter NOTICES.Z 존재,
+실행 응답, 모든 파일의 해시·속성 유지 및 제거 후 별도 사용자 파일 보존을
+확인했다. 폴더의 새 파일 생성 권한이나 네트워크 연결은 제한하지 않았다.
+
 ## 미완료 인수
 
 개발 도구가 없는 별도 Windows 계정/PC에서 런타임 의존성, 오프라인 실행,

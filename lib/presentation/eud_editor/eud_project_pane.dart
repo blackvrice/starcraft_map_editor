@@ -922,10 +922,16 @@ class _Pill extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
     decoration: BoxDecoration(
-      color: background,
+      color: MediaQuery.highContrastOf(context) ? Colors.white : background,
       borderRadius: BorderRadius.circular(999),
     ),
-    child: Text(text, style: TextStyle(fontSize: 11.5, color: color)),
+    child: Text(
+      text,
+      style: TextStyle(
+        fontSize: 11.5,
+        color: MediaQuery.highContrastOf(context) ? Colors.black : color,
+      ),
+    ),
   );
 }
 
@@ -956,17 +962,36 @@ class _StepRow extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: done ? const Color(0xFF16231A) : Colors.transparent,
+            color: MediaQuery.highContrastOf(context)
+                ? Colors.black
+                : done
+                ? const Color(0xFF16231A)
+                : Colors.transparent,
             border: Border.all(
-              color: done ? const Color(0xFF2F4A36) : const Color(0xFF3A4048),
+              color: MediaQuery.highContrastOf(context)
+                  ? Colors.white
+                  : done
+                  ? const Color(0xFF2F4A36)
+                  : const Color(0xFF3A4048),
               width: 1.5,
             ),
           ),
           child: done
-              ? const Icon(Icons.check_rounded, size: 14, color: _good)
+              ? Icon(
+                  Icons.check_rounded,
+                  size: 14,
+                  color: MediaQuery.highContrastOf(context)
+                      ? Colors.white
+                      : _good,
+                )
               : Text(
                   '$number',
-                  style: const TextStyle(fontSize: 11.5, color: _muted),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: MediaQuery.highContrastOf(context)
+                        ? Colors.white
+                        : _muted,
+                  ),
                 ),
         ),
         const SizedBox(width: 10),
@@ -977,7 +1002,12 @@ class _StepRow extends StatelessWidget {
               Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
               Text(
                 subtitle,
-                style: const TextStyle(fontSize: 12, color: _muted),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: MediaQuery.highContrastOf(context)
+                      ? Colors.white
+                      : _muted,
+                ),
               ),
             ],
           ),

@@ -873,10 +873,16 @@ class _NavTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final contrast = MediaQuery.highContrastOf(context);
+    final ink = selected ? Colors.black : Colors.white;
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: Material(
-        color: selected ? const Color(0xFF23343A) : Colors.transparent,
+        color: contrast
+            ? (selected ? Colors.white : Colors.black)
+            : selected
+            ? const Color(0xFF23343A)
+            : Colors.transparent,
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
           borderRadius: BorderRadius.circular(8),
@@ -889,7 +895,9 @@ class _NavTile extends StatelessWidget {
                   Icon(
                     icon,
                     size: 18,
-                    color: selected
+                    color: contrast
+                        ? ink
+                        : selected
                         ? const Color(0xFF56C2D6)
                         : const Color(0xFF8B939C),
                   ),
@@ -902,7 +910,9 @@ class _NavTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 13,
-                      color: selected
+                      color: contrast
+                          ? ink
+                          : selected
                           ? const Color(0xFFCFEEF4)
                           : const Color(0xFFDFE3E8),
                       fontWeight: selected ? FontWeight.w600 : FontWeight.w400,

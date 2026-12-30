@@ -930,17 +930,29 @@ class _Pill extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
     decoration: BoxDecoration(
-      color: accent ? const Color(0xFF16231A) : const Color(0xFF23272C),
+      color: MediaQuery.highContrastOf(context)
+          ? (accent ? Colors.white : Colors.black)
+          : accent
+          ? const Color(0xFF16231A)
+          : const Color(0xFF23272C),
       borderRadius: BorderRadius.circular(999),
       border: Border.all(
-        color: accent ? const Color(0xFF2F4A36) : Colors.transparent,
+        color: MediaQuery.highContrastOf(context)
+            ? Colors.white
+            : accent
+            ? const Color(0xFF2F4A36)
+            : Colors.transparent,
       ),
     ),
     child: Text(
       text,
       style: TextStyle(
         fontSize: 12,
-        color: accent ? const Color(0xFF9FDCB2) : const Color(0xFFC9CFD6),
+        color: MediaQuery.highContrastOf(context)
+            ? (accent ? Colors.black : Colors.white)
+            : accent
+            ? const Color(0xFF9FDCB2)
+            : const Color(0xFFC9CFD6),
       ),
     ),
   );

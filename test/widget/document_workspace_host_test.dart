@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:starcraft_map_editor/app/app.dart';
 import 'package:starcraft_map_editor/app/document_workspace_host.dart';
+import 'package:starcraft_map_editor/domain/chk/typed/chk_scenario_text_editor.dart';
 import 'package:starcraft_map_editor/presentation/map_canvas/map_canvas.dart';
 import '../fixtures/multi_map_fixture.dart';
 
@@ -66,7 +67,7 @@ void main() {
     );
     await press(LogicalKeyboardKey.enter);
     const title = TextEditingValue(
-      text: '키보드 지도',
+      text: '키보드 지ㄷ',
       selection: TextSelection.collapsed(offset: 6),
       composing: TextRange(start: 5, end: 6),
     );
@@ -76,13 +77,17 @@ void main() {
     await press(LogicalKeyboardKey.enter, ctrl: true);
     expect(f.workspace.documents, hasLength(1));
     tester.testTextInput.updateEditingValue(
-      title.copyWith(composing: TextRange.empty),
+      title.copyWith(text: '키보드 지도', composing: TextRange.empty),
     );
     await tester.pump();
     await press(LogicalKeyboardKey.enter, ctrl: true);
     expect(f.workspace.documents, hasLength(2));
     final doc = f.workspace.active!;
     expect(doc.maps.state.session, isNotNull);
+    final scenario = const ChkScenarioTextEditor().read(
+      doc.maps.state.session!.rawDocument,
+    );
+    expect(scenario.title, '키보드 지도');
     final platform = tester.binding.platformDispatcher;
     addTearDown(platform.clearAccessibilityFeaturesTestValue);
     for (final contrast in [true, false]) {

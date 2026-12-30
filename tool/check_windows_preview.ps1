@@ -3,14 +3,19 @@
 #Requires -Version 7.4
 param(
     [Parameter(Mandatory)][string]$Archive,
-    [Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ExpectedSha256
+    [Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ExpectedSha256,
+    [switch]$ReadOnlyFiles,
+    [string]$TestRoot = (Join-Path $PSScriptRoot '../.dart_tool')
 )
 $ErrorActionPreference='Stop'
 $source=(Resolve-Path -LiteralPath $Archive).Path
 if ((Get-FileHash -LiteralPath $source).Hash -ne $ExpectedSha256) {throw 'Archive hash mismatch'}
-$root=New-Item -ItemType Directory -Path (Join-Path $PSScriptRoot "../.dart_tool/preview-smoke-$([guid]::NewGuid())")
+$base=Get-Item -LiteralPath $TestRoot
+if (!$base.PSIsContainer -or $base.Attributes -band [IO.FileAttributes]::ReparsePoint) {throw 'Use a local test directory'}
+$root=New-Item -ItemType Directory -Path (Join-Path $base.FullName "preview-smoke-$([guid]::NewGuid())")
 $copy=Join-Path $root.FullName 'preview.zip'
 Copy-Item -LiteralPath $source -Destination $copy
+if ((Get-FileHash -LiteralPath $copy).Hash -ne $ExpectedSha256) {throw 'Copied archive hash mismatch'}
 if ((Get-FileHash -LiteralPath $copy).Hash -ne $ExpectedSha256) {throw 'Local copy differs'}
 $install=Join-Path $root.FullName '맵 편집기'
 $local=New-Item -ItemType Directory -Path (Join-Path $root.FullName '시험 사용자')
@@ -28,6 +33,15 @@ function Get-PreviewFiles {
     }
 }
 $original=@(Get-PreviewFiles $install)
+foreach ($notice in 'data/licenses/THIRD_PARTY_NOTICES.md','data/flutter_assets/NOTICES.Z') {
+    $file=Get-Item -LiteralPath (Join-Path $install $notice)
+    if ($file.PSIsContainer -or !$file.Length) {throw "Missing notice: $notice"}
+}
+if ($ReadOnlyFiles) {
+    foreach ($file in Get-ChildItem -LiteralPath $install -File -Recurse -Force) {
+        $file.IsReadOnly=$true
+    }
+}
 $app=Start-Process -FilePath (Join-Path $install 'starcraft_map_editor.exe') -WorkingDirectory $install -WindowStyle Hidden -PassThru -Environment @{
     LOCALAPPDATA=$local.FullName
     APPDATA=$local.FullName
@@ -52,6 +66,12 @@ if (((Get-Item -LiteralPath $root.FullName).Attributes -band [IO.FileAttributes]
     throw 'Refusing cleanup outside the newly extracted test directory'
 }
 if (Compare-Object $original @(Get-PreviewFiles $install)) {throw 'Installation contents changed'}
+if ($ReadOnlyFiles) {
+    foreach ($file in Get-ChildItem -LiteralPath $install -File -Recurse -Force) {
+        if (!$file.IsReadOnly) {throw "Read-only attribute changed: $($file.Name)"}
+    }
+    Write-Output 'Verified read-only files including the notice index and Flutter notices'
+}
 # Only the temporary extraction just created and checked above is disposable.
 Remove-Item -LiteralPath $target.FullName -Recurse -Force
 if ((Test-Path -LiteralPath $install) -or (Get-FileHash -LiteralPath $sentinel).Hash -ne $before -or

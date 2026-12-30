@@ -68,6 +68,11 @@ void main() {
     tester,
   ) async {
     await viewport(tester, const Size(600, 900));
+    final platform = tester.binding.platformDispatcher;
+    addTearDown(platform.clearAccessibilityFeaturesTestValue);
+    platform.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+      highContrast: true,
+    );
     final f = LocalizationFixture();
     addTearDown(f.dispose);
     final before = f.workspace.maps.state.session!.rawDocument;
@@ -77,6 +82,13 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<Text>(find.textContaining(RegExp(r'^\d+ total$')))
+          .style
+          ?.color,
+      Colors.white,
+    );
     await tester.enterText(
       find.byKey(const Key('trigger-reference-id')),
       'bad',
