@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../high_contrast_focus.dart';
 
 import '../../application/placement/placement_catalog_controller.dart';
 import '../../application/editing/object_placement.dart';
@@ -875,7 +876,7 @@ class _NavTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final contrast = MediaQuery.highContrastOf(context);
     final ink = selected ? Colors.black : Colors.white;
-    return Padding(
+    final tile = Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: Material(
         color: contrast
@@ -925,6 +926,7 @@ class _NavTile extends StatelessWidget {
         ),
       ),
     );
+    return HighContrastFocus(selected: selected, child: tile);
   }
 }
 

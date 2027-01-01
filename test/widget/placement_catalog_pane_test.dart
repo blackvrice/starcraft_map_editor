@@ -41,6 +41,19 @@ void main() {
         .style
         ?.color;
     expect(ink(), Colors.white);
+    final label = find.descendant(of: tab, matching: find.byType(Text));
+    Focus.of(tester.element(label)).requestFocus();
+    await tester.pumpAndSettle();
+    final focus = tester.widget<DecoratedBox>(
+      find.descendant(
+        of: tab,
+        matching: find.byKey(const Key('contrast-focus-outline')),
+      ),
+    );
+    expect(
+      ((focus.decoration as BoxDecoration).border as Border).top.color,
+      Colors.yellow,
+    );
     await tester.tap(tab);
     await tester.pumpAndSettle();
     expect(ink(), Colors.black);

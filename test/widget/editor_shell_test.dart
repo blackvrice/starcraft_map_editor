@@ -77,6 +77,50 @@ Future<void> _chooseCheckbox(
 }
 
 void main() {
+  testWidgets(
+    'Tab focus stays distinct from output selection across contrast changes',
+    (tester) async {
+      final platform = tester.binding.platformDispatcher;
+      addTearDown(platform.clearAccessibilityFeaturesTestValue);
+      await tester.pumpWidget(_createTestApp());
+      await tester.pumpAndSettle();
+      final output = find.byKey(const Key('output-tab-output'));
+      final label = find.descendant(of: output, matching: find.byType(Text));
+      final button = Focus.of(tester.element(label));
+      button.requestFocus();
+      await tester.pumpAndSettle();
+      Color? outline(Finder tab) {
+        final box = tester.widget<DecoratedBox>(
+          find.descendant(
+            of: tab,
+            matching: find.byKey(const Key('contrast-focus-outline')),
+          ),
+        );
+        return ((box.decoration as BoxDecoration).border as Border?)?.top.color;
+      }
+
+      expect(outline(output), isNull);
+      platform.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+        highContrast: true,
+      );
+      await tester.pumpAndSettle();
+      expect(button.hasFocus, isTrue);
+      expect(outline(output), Colors.yellow);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(outline(output), Colors.black);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(outline(output), isNull);
+      expect(
+        outline(find.byKey(const Key('output-tab-build-log'))),
+        Colors.yellow,
+      );
+      platform.clearAccessibilityFeaturesTestValue();
+      await tester.pumpAndSettle();
+      expect(outline(find.byKey(const Key('output-tab-build-log'))), isNull);
+    },
+  );
   testWidgets('live contrast and DPI changes preserve the editor on return', (
     tester,
   ) async {

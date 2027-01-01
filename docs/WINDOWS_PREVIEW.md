@@ -45,11 +45,13 @@ Release를 빌드한다. 필수 실행 파일·리소스·고지와 EUD 목록 �
 ## 별도 폴더에서 읽기 전용 파일 검사
 
 PowerShell 7.4 이상의 Windows에서 저장소 없이도 `tool/check_windows_preview.ps1`
-파일과 신뢰할 수 있는 빌드의 ZIP, 별도로 확인한 SHA-256을 사용한다.
+파일과 신뢰할 수 있는 빌드의 ZIP, 파일별 목록, 별도로 확인한 SHA-256을 사용한다.
+패키징 도구가 검사 스크립트를 ZIP 옆에 복사한다. 서명되지 않은 검사
+스크립트의 출처도 따로 확인한다. ZIP 안에는 검사 스크립트가 들어가지 않는다.
 아래에서 `$archive`와 `$expected`에는 각각 ZIP 경로와 검증값을 넣는다.
 
 ```powershell
-./check_windows_preview.ps1 -Archive $archive -ExpectedSha256 $expected -TestRoot $env:TEMP -ReadOnlyFiles
+./check_windows_preview.ps1 -Archive $archive -ExpectedSha256 $expected -Manifest "$archive.files.sha256" -TestRoot $env:TEMP -ReadOnlyFiles
 ```
 
 검사 루트는 이미 존재하는 로컬 폴더여야 한다. 새 하위 폴더에 만든
@@ -57,6 +59,16 @@ PowerShell 7.4 이상의 Windows에서 저장소 없이도 `tool/check_windows_p
 기존 프리뷰 0.1.0+1의 파일 115개, 고지 색인과 Flutter NOTICES.Z 존재,
 실행 응답, 모든 파일의 해시·속성 유지 및 제거 후 별도 사용자 파일 보존을
 확인했다. 폴더의 새 파일 생성 권한이나 네트워크 연결은 제한하지 않았다.
+
+2027-01-01 빌드에서 목록의 한 행이 누락되면 앱 실행 전에 거절하는지
+확인했다. 정상 목록은 115개 파일 모두 일치했고 읽기 전용으로 실행한 뒤
+원본 ZIP과 사용자 폴더 확인 파일이 보존됐다. 검사 성공 시 시험 폴더에
+`acceptance.json`을 만든다. 시각, ZIP 해시, Windows 버전·아키텍처,
+호스트 PATH에서 Flutter와 Dart 명령이 검색되는지, 목록 대조와 읽기 전용
+옵션 사용 여부, 파일 수, 고지 확인·실행·제거 결과를 기록한다.
+파일 경로와 사용자 이름은 기록하지 않는다. 이 개발 PC에서는 두 SDK가
+검색됐다. 명령이 검색되지 않더라도 SDK 미설치나 오프라인 상태가
+증명되지는 않는다. 목록을 생략한 이전 호출은 manifestCompared가 false다.
 
 ## 미완료 인수
 

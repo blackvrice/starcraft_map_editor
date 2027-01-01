@@ -1,4 +1,5 @@
 import '../documents/selection_navigation_dialog.dart';
+import '../high_contrast_focus.dart';
 import '../../application/documents/autosave_controller.dart';
 import '../documents/recovery_dialog.dart';
 import '../../application/layers/selection_navigation_controller.dart';
@@ -2465,7 +2466,7 @@ class _WorkspaceRail extends StatelessWidget {
     final l10n = context.l10n;
     final document = eudDocument;
     final session = this.session;
-    return Semantics(
+    final rail = Semantics(
       container: true,
       label: l10n.railLabel,
       child: SizedBox(
@@ -2557,6 +2558,10 @@ class _WorkspaceRail extends StatelessWidget {
         ),
       ),
     );
+    return FocusTraversalGroup(
+      policy: WidgetOrderTraversalPolicy(),
+      child: rail,
+    );
   }
 }
 
@@ -2588,7 +2593,7 @@ class _RailDestination extends StatelessWidget {
         : selected
         ? const Color(0xFFE1E8F3)
         : const Color(0xFF9AA5B8);
-    return Tooltip(
+    final destination = Tooltip(
       message: dirty ? l10n.railUnsavedTooltip(name) : name,
       waitDuration: const Duration(milliseconds: 400),
       child: Semantics(
@@ -2653,6 +2658,7 @@ class _RailDestination extends StatelessWidget {
         ),
       ),
     );
+    return HighContrastFocus(selected: selected, child: destination);
   }
 }
 
@@ -5479,11 +5485,14 @@ class _OutputPanelTabButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final count = this.count;
-    return TextButton(
+    final tab = TextButton(
       onPressed: onPressed,
       style: TextButton.styleFrom(
         backgroundColor: MediaQuery.highContrastOf(context) && selected
             ? Colors.white
+            : null,
+        shape: MediaQuery.highContrastOf(context)
+            ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))
             : null,
         foregroundColor: MediaQuery.highContrastOf(context)
             ? (selected ? Colors.black : Colors.white)
@@ -5501,6 +5510,7 @@ class _OutputPanelTabButton extends StatelessWidget {
             : context.l10n.tabWithCount(label, count),
       ),
     );
+    return HighContrastFocus(selected: selected, child: tab);
   }
 }
 

@@ -13,7 +13,10 @@ void main() {
       final stack = StackTrace.fromString(
         '#0 secret (file:///C:/Users/secret/map.scx:1:2)\n'
         '#1 secret (package:starcraft_map_editor/../secret.dart:3:4)\n'
-        '#2 secret (package:starcraft_map_editor/app/bootstrap.dart:5:6)\n',
+        '#2 secret (package:starcraft_map_editor/app/bootstrap.dart:5:6)\n'
+        '#3 secret (package:starcraft_map_editor/secret/secret.dart:1:1)\n'
+        '#4 secret (package:starcraft_map_editor/domain/secret/secret.dart:7:8)\n'
+        'secret (package:starcraft_map_editor/main.dart:10:1)\n',
       );
       log.capture(FailureOrigin.framework, StateError('secret'), stack);
       log.capture(
@@ -30,7 +33,11 @@ void main() {
       final raw = File('${root.path}/framework.json').readAsStringSync();
       expect(raw, isNot(contains('secret')));
       final data = jsonDecode(raw);
-      expect(data['frames'], ['app/bootstrap.dart:5:6']);
+      expect(data['frames'], ['app/bootstrap.dart:5:6', 'domain:7:8']);
+      expect(
+        data.keys,
+        unorderedEquals(['schema', 'utc', 'origin', 'category', 'frames']),
+      );
       expect(data['category'], 'filesystem');
       expect(
         jsonDecode(

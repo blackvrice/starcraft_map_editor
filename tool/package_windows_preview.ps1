@@ -26,6 +26,7 @@ try {
     $manifest | Sort-Object | Set-Content -LiteralPath "$archive.files.sha256" -Encoding utf8NoBOM
     "$((Get-FileHash -LiteralPath $archive).Hash)  $([IO.Path]::GetFileName($archive))" |
         Set-Content -LiteralPath "$archive.sha256" -Encoding utf8NoBOM
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'check_windows_preview.ps1') -Destination $folder.FullName
     Write-Output $archive
 } finally {
     Pop-Location

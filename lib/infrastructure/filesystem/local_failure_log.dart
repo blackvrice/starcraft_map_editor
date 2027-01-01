@@ -3,14 +3,16 @@ import 'dart:io';
 
 enum FailureOrigin { framework, dispatcher }
 
-/// Keep only a fixed category and package-relative source locations.
+/// Keep only a fixed category, known component and numeric source locations.
 /// No exception text, user paths, arguments, function names or raw stack.
 final class LocalFailureLog {
   LocalFailureLog(this.directory);
   final Directory directory;
   final _writing = <FailureOrigin>{};
   static final _frame = RegExp(
-    r'\(package:starcraft_map_editor/([a-z0-9_/]+\.dart:\d{1,7}(?::\d{1,7})?)\)$',
+    r'^#\d+\s+[^\r\n]*?\(package:starcraft_map_editor/'
+    r'(app/bootstrap\.dart|main\.dart|(?:app|application|domain|infrastructure|presentation|l10n)/(?:[a-z0-9_]+/)*[a-z0-9_]+\.dart)'
+    r'(:\d{1,7}(?::\d{1,7})?)\)$',
   );
 
   void capture(FailureOrigin origin, Object error, StackTrace? stack) {
@@ -30,8 +32,14 @@ final class LocalFailureLog {
       if (stack != null) {
         for (final line
             in const LineSplitter().convert(stack.toString()).take(64)) {
-          final frame = _frame.firstMatch(line)?.group(1);
-          if (frame != null && frame.length <= 180) frames.add(frame);
+          if (line.length > 1024) continue;
+          final match = _frame.firstMatch(line);
+          if (match == null) continue;
+          final path = match[1]!;
+          final component = path == 'app/bootstrap.dart'
+              ? path
+              : path.split('/').first;
+          frames.add('$component${match[2]}');
           if (frames.length == 8) break;
         }
       }

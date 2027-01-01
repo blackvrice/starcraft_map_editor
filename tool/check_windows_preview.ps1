@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory)][string]$Archive,
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ExpectedSha256,
     [switch]$ReadOnlyFiles,
+    [string]$Manifest,
     [string]$TestRoot = (Join-Path $PSScriptRoot '../.dart_tool')
 )
 $ErrorActionPreference='Stop'
@@ -16,7 +17,6 @@ $root=New-Item -ItemType Directory -Path (Join-Path $base.FullName "preview-smok
 $copy=Join-Path $root.FullName 'preview.zip'
 Copy-Item -LiteralPath $source -Destination $copy
 if ((Get-FileHash -LiteralPath $copy).Hash -ne $ExpectedSha256) {throw 'Copied archive hash mismatch'}
-if ((Get-FileHash -LiteralPath $copy).Hash -ne $ExpectedSha256) {throw 'Local copy differs'}
 $install=Join-Path $root.FullName '맵 편집기'
 $local=New-Item -ItemType Directory -Path (Join-Path $root.FullName '시험 사용자')
 $sentinel=Join-Path $local.FullName '보존 확인.txt'
@@ -33,6 +33,13 @@ function Get-PreviewFiles {
     }
 }
 $original=@(Get-PreviewFiles $install)
+if ($Manifest) {
+    $expected=@(Get-Content -LiteralPath $Manifest -Encoding utf8)
+    if ($expected.Count -ne $original.Count -or
+        (Compare-Object $expected $original -CaseSensitive)) {
+        throw 'Extracted file list or hash differs from the release manifest'
+    }
+}
 foreach ($notice in 'data/licenses/THIRD_PARTY_NOTICES.md','data/flutter_assets/NOTICES.Z') {
     $file=Get-Item -LiteralPath (Join-Path $install $notice)
     if ($file.PSIsContainer -or !$file.Length) {throw "Missing notice: $notice"}
@@ -76,5 +83,23 @@ if ($ReadOnlyFiles) {
 Remove-Item -LiteralPath $target.FullName -Recurse -Force
 if ((Test-Path -LiteralPath $install) -or (Get-FileHash -LiteralPath $sentinel).Hash -ne $before -or
     (Get-FileHash -LiteralPath $source).Hash -ne $ExpectedSha256) {throw 'Removal isolation failed'}
+$report=Join-Path $root.FullName 'acceptance.json'
+[ordered]@{
+    schema=1
+    utc=[DateTime]::UtcNow.ToString('o')
+    archiveSha256=$ExpectedSha256.ToUpperInvariant()
+    windowsVersion=[Environment]::OSVersion.Version.ToString()
+    architecture=[Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
+    flutterOnHostPath=[bool](Get-Command flutter -CommandType Application -ErrorAction SilentlyContinue)
+    dartOnHostPath=[bool](Get-Command dart -CommandType Application -ErrorAction SilentlyContinue)
+    manifestCompared=[bool]$Manifest
+    readOnlyFiles=[bool]$ReadOnlyFiles
+    unchangedFiles=$original.Count
+    noticeIndexAndFlutterNoticesPresent=$true
+    responsiveAfterSeconds=8
+    extractionRemoved=$true
+    sentinelPreserved=$true
+} | ConvertTo-Json | Set-Content -LiteralPath $report -Encoding utf8NoBOM
 Write-Output "Verified launch, $($original.Count) unchanged files, removal and sentinel preservation"
+Write-Output "Report: $report"
 Write-Output "Test profile retained in $($local.FullName)"

@@ -1,4 +1,8 @@
-param([ValidateRange(0,600)][int]$ObserveSeconds=0,[switch]$CycleHighContrast)
+param(
+    [ValidateRange(0,600)][int]$ObserveSeconds=0,
+    [switch]$CycleHighContrast,
+    [ValidateRange(0,90)][int]$ManualSeconds=0
+)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Windows.Forms
 if (-not ('M8Windows' -as [type])) {
@@ -55,6 +59,35 @@ public static class M8Windows {
 '@
 }
 
+function Invoke-ContrastCycle([scriptblock]$Inspect) {
+    if ([M8Windows]::HighContrast()) {throw 'Refusing to disable an existing high contrast preference'}
+    try {
+        [M8Windows]::SetContrast($true)
+        Start-Sleep -Seconds 3
+        if (![M8Windows]::HighContrast()) {throw 'Windows did not enable high contrast'}
+        & $Inspect
+    } finally {
+        [M8Windows]::SetContrast($false)
+        Start-Sleep -Seconds 3
+        if ([M8Windows]::HighContrast()) {
+            [M8Windows]::SetContrast($false)
+            if ([M8Windows]::HighContrast()) {throw 'High contrast restoration failed'}
+        }
+    }
+}
+
+if ($ManualSeconds) {
+    if (!$CycleHighContrast -or $ObserveSeconds -or $ManualSeconds -lt 4) {
+        throw 'Manual observation requires -CycleHighContrast, 4..90 seconds and no -ObserveSeconds'
+    }
+    Invoke-ContrastCycle {
+        Write-Output 'High contrast enabled for manual observation'
+        Start-Sleep -Seconds ($ManualSeconds - 3)
+    }
+    Write-Output 'High contrast restored'
+    return
+}
+
 function Read-EditorDisplaySample {
     param($Window,$Process,$Directory,[int]$Index)
     $target=Join-Path $Directory "$Index.json"
@@ -73,7 +106,7 @@ function Read-EditorDisplaySample {
     $sample | Add-Member matches ($sample.pid -eq $Process.Id -and $dpi -gt 0 -and
         $sample.viewDpi -eq $dpi -and $sample.mediaDpi -eq $dpi -and
         $sample.platformContrast -eq $contrast -and $sample.mediaContrast -eq $contrast -and
-        $sample.contrastTheme -eq $contrast -and $sample.errors -eq 0)
+        $sample.contrastTheme -eq $contrast -and $sample.focusMatches -eq $true -and $sample.errors -eq 0)
     return $sample
 }
 
@@ -111,7 +144,9 @@ try {
     $oldContext=[M8Windows]::SetThreadDpiAwarenessContext([IntPtr](-4))
     if ($oldContext -eq [IntPtr]::Zero) {throw 'PerMonitorV2 unavailable'}
     $exe=(Resolve-Path build/windows/x64/runner/Release/starcraft_map_editor.exe).Path
-    $app=Start-Process -FilePath $exe -WindowStyle Hidden -PassThru
+    $profileDir=Join-Path $folder.FullName 'profile'
+    New-Item -ItemType Directory -Path $profileDir | Out-Null
+    $app=Start-Process -FilePath $exe -WindowStyle Hidden -PassThru -Environment @{LOCALAPPDATA=$profileDir}
     for($attempt=0;$attempt -lt 100;$attempt++){
         $window=[M8Windows]::Find($app.Id)
         if ($window -ne [IntPtr]::Zero) {break}
@@ -128,19 +163,8 @@ try {
         if($sample.monitor -ne $screen.DeviceName){throw 'Window did not reach target monitor'}
     }
     if ($CycleHighContrast) {
-        if ([M8Windows]::HighContrast()) {throw 'Refusing to disable an existing high contrast preference'}
-        try {
-            [M8Windows]::SetContrast($true)
-            Start-Sleep -Seconds 3
-            if (![M8Windows]::HighContrast()) {throw 'Windows did not enable high contrast'}
-            $samples+=Read-EditorDisplaySample $window $app $folder.FullName $samples.Count
-        } finally {
-            [M8Windows]::SetContrast($false)
-            Start-Sleep -Seconds 3
-            if ([M8Windows]::HighContrast()) {
-                [M8Windows]::SetContrast($false)
-                if ([M8Windows]::HighContrast()) {throw 'High contrast restoration failed'}
-            }
+        $samples+=Invoke-ContrastCycle {
+            Read-EditorDisplaySample $window $app $folder.FullName $samples.Count
         }
         $samples+=Read-EditorDisplaySample $window $app $folder.FullName $samples.Count
     }
@@ -153,6 +177,17 @@ try {
     $samples | Format-Table monitor,nativeDpi,mediaDpi,nativeContrast,contrastTheme,errors,matches
     if ($samples.matches -contains $false) {throw 'Display mismatch detected'}
     Test-EditorPanelSamples $samples
+    $failures=Join-Path $profileDir 'blackvrice/StarCraftMapEditor/failures'
+    foreach ($origin in 'framework','dispatcher') {
+        $category=if ($origin -eq 'framework') {'format'} else {'filesystem'}
+        $raw=Get-Content -LiteralPath (Join-Path $failures "$origin.json") -Raw
+        $data=$raw | ConvertFrom-Json
+        if ($raw -match 'private|secret|Users|example\.com' -or $data.origin -ne $origin -or
+            $data.category -ne $category -or $data.frames.Count -ne 1 -or $data.frames[0] -ne 'domain:7:8') {
+            throw "Failure report mismatch: $origin"
+        }
+    }
+    Write-Output 'Verified focus outlines and two redacted Release reports'
     if (@($samples.nativeDpi | Sort-Object -Unique).Count -lt 2) {Write-Warning 'DPI transition unobserved'}
     if (@($samples.nativeContrast | Sort-Object -Unique).Count -lt 2) {Write-Warning 'Contrast transition unobserved'}
 } finally {

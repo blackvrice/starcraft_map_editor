@@ -99,6 +99,32 @@ void main() {
         find.byKey(const Key('rail-surface')),
       );
       expect(rail.color, contrast ? Colors.black : isNot(Colors.black));
+      if (contrast) {
+        final map = find.byKey(const Key('map-document-tab'));
+        final catalog = find.byKey(const Key('placement-catalog-tab'));
+        Focus.of(
+          tester.element(
+            find.descendant(of: map, matching: find.byType(Text)).first,
+          ),
+        ).requestFocus();
+        await tester.pumpAndSettle();
+        Color? outline(Finder destination) {
+          final box = tester.widget<DecoratedBox>(
+            find.descendant(
+              of: destination,
+              matching: find.byKey(const Key('contrast-focus-outline')),
+            ),
+          );
+          return ((box.decoration as BoxDecoration).border as Border?)
+              ?.top
+              .color;
+        }
+
+        expect(outline(map), Colors.black);
+        await press(LogicalKeyboardKey.tab);
+        expect(outline(map), isNull);
+        expect(outline(catalog), Colors.yellow);
+      }
     }
     await press(LogicalKeyboardKey.f6);
     expect(find.byKey(const Key('map-canvas-focus')), findsOneWidget);
