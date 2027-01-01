@@ -198,6 +198,35 @@ Windows Release에서는 Flutter 프레임워크와 플랫폼 디스패처가 �
 핸들러로 보낸다. 각각 format과 filesystem으로 분류됐고 코드 위치는
 `domain:7:8`만 남았다. 이후 화면 검사에서 발생한 추가 오류는 0건이었다.
 
+## 2027-01-01 · 기존 편집기를 유지한 회귀
+
+동일한 SDK·플러그인·네이티브 도구·자산으로 빌드한 일반 Windows x64
+Release가 있으면 아래 명령을 사용할 수 있다. 기존 창의 미저장 문서를
+닫지 않고 시험 폴더에 복사한 러너에서만 Dart 진입점을 교체한다.
+스크립트가 끝나면 이 시험 폴더는 로컬에 남는다. 시험본은 배포하지 않는다.
+
+```powershell
+$settings = Get-Content "$env:LOCALAPPDATA/blackvrice/StarCraftMapEditor/settings.json" -Raw | ConvertFrom-Json
+./tool/run_windows_regression.ps1 -KeyboardAssets $settings.starcraftInstallationPath -UseExistingRunner
+```
+
+실제 MPQ 통합 테스트 66건과 키보드 제작, R01 신규·기존, R02 SCM·SCX,
+R03 일괄 전송, R05 경합·거절까지 Release 8건이 통과했다. 오류는 0건이다.
+
+### 사용자 수동 회귀 및 사본 대조
+
+새 프로필의 일반 Release에서 자체 제작 R01 신규 SCX와 R02 SCM의
+시험 사본을 사용했다. 사용자가 맵 정보 제목을 ‘M8 확인’으로 변경·적용,
+실행 취소·다시 실행, 다른 이름으로 저장, 닫기·재열기와 SCM 탭 전환을
+확인했다. 두 입력 파일은 검사 전후 SHA-256이 같았다.
+
+첫 사본 검증.scx는 원본과 CHK가 동일했다. 어느 시점에 저장했는지 확인할
+수 없어 제목 변경 성공의 근거에서 제외했다. 별도 사본 test.scx는 실제
+MPQ에서 CHK를 다시 읽어 ‘M8 확인’을 확인했다. 섹션 순서가 유지됐고
+문자열 표 STR(138→150바이트)과 시나리오 이름 참조 SPRP(4바이트)만 달랐다.
+위젯 회귀에서 맵 정보 적용 후 맵 탭으로 이동해 Ctrl+Z로 원래 제목,
+Ctrl+Y로 변경 제목을 확인하고 설정 탭의 표시값과 대조한다.
+
 ## 판정과 남은 범위
 
 실제 고대비 신호와 테마 적용, 물리 키보드 이동, 동일 배율 모니터 이동, Release 맵 7건 및

@@ -37,6 +37,9 @@ EP0~6 및 PAR/ML에 연결한다. 기존 첫 미완료 항목과 지원 범위�
 - [x] M8 · [탐색 막대 순서와 포커스 표시](WINDOWS_ACCEPTANCE.md), Windows 고대비 전환 중 출력 탭 포커스 유지, Release 오류 보고서 비식별 검사
 - [x] M8 · [별도 PC용 프리뷰 검사](WINDOWS_PREVIEW.md) 파일별 해시 대조와 경로를 제외한 인수 기록
 - [x] M8 · Windows 고대비에서 실제 사용자 Tab 이동·포커스·글자 구분 확인
+- [x] M8 · [추가 대형 맵 측정](performance/WINDOWS_RELEASE_MAPS.md) 분산·중앙 밀집·지형 128종 각 6회, 총 드래그 1,080회
+- [x] M8 · [로컬 프리뷰 고지 대조](RELEASE_1_0.md) 네이티브·참고 문서 13건, 런타임 의존성 15개, 동봉 EUD 파일 86개
+- [x] M8 · [대표 맵 수동 회귀](WINDOWS_ACCEPTANCE.md) R01 제목 적용·실행 취소·다시 실행·사본 재열기, R02 SCM 탭 전환과 원본 보존
 
 실행 순서는 M6.2 외부 왕복 → M6.3 설정·배치 → 일반 제작·복구 → FR-107
 결과물 확인과 EUD → M8이다. 현재 PC는 두 화면 모두 96 DPI다.
@@ -1217,12 +1220,12 @@ Windows 실제 글꼴 렌더링 22개 화면과 debug 빌드를 확인했다. �
     CHK/리소스/EUD/epScript 체크포인트·재실행 복구 선택·체크섬/임시 파일 검증·외부 변경 거부를 구현했다.
     원본 맵을 자동 덮어쓰지 않으며 변경/삭제된 기존 맵의 복구·외부 내용 병합과 미적용 폼/Undo 이력은 범위 밖이다.
 - [x] [Windows Release Flutter 오류 로그와 개인정보 제거](WINDOWS_ACCEPTANCE.md) · framework/dispatcher 경로별 최근 1건, 네이티브 덤프 제외
-- [ ] 릴리스 대표 대용량 맵 추가 성능 프로파일링(기존 계측·사용자 확인 보존)
+- [x] [Release 대표 대형 맵 추가 프로파일링](performance/WINDOWS_RELEASE_MAPS.md) · 실제 설치 자산과 자체 제작 256×256 SCX
 - [x] [Windows 키보드 접근성 및 고대비 확인](WINDOWS_ACCEPTANCE.md) · 실제 사용자 입력과 Release 검사, 혼합 DPI 별도 보류
-- [ ] 최종 배포물 전체의 외부 도구/라이브러리 라이선스 고지 검사(기존 동봉 고지 포함)
+- [ ] 정식 배포 후보 전체의 외부 도구/라이브러리 고지 재검사 · 현재 프리뷰 ZIP과 Release는 원문 대조 통과
 - [ ] Windows 패키징과 깨끗한 PC 설치 테스트
 - [x] [로컬 프리뷰 버전, 변경 기록, 마이그레이션 정책](WINDOWS_PREVIEW.md)
-- [ ] 대표 맵 수동 회귀 테스트
+- [x] [대표 맵 수동 회귀 테스트](WINDOWS_ACCEPTANCE.md) · 현재 PC의 R01 SCX 편집·R02 SCM 탭 전환
 - [ ] StarCraft: Remastered 실제 실행 스모크 테스트
 - [ ] 기본 기능 대조표의 모든 기본 항목과 새 맵 → 설정 → 편집 → 트리거/브리핑 → 저장 → 게임 실행 시나리오 검증
 - [ ] EUD 확장 지원표의 category별 초기 설정·실행 규칙·공유 영향·멀티플레이 시나리오 검증

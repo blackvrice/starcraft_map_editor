@@ -8,10 +8,11 @@ const dimensions = {
 };
 
 Map<String, Object> summarize(List<Map<String, dynamic>> runs) {
-  final dense = runs.isNotEmpty && runs.first['case'] == 'dense';
+  final name = runs.isEmpty ? null : runs.first['case'];
+  final dense = const {'dense', 'clustered', 'varied'}.contains(name);
   final cases = dense
-      ? const {
-          'dense': [256],
+      ? {
+          name as String: [256],
         }
       : dimensions;
   final shared = [
@@ -111,14 +112,71 @@ Map<String, Object> summarize(List<Map<String, dynamic>> runs) {
   };
 }
 
-void main(List<String> args) {
-  final reports = Directory(args.single)
+Map<String, Object> compareDensity(
+  Map<String, List<Map<String, dynamic>>> groups,
+) {
+  final summaries = <String, Map<String, Object>>{};
+  for (final name in ['dense', 'clustered', 'varied']) {
+    final runs = groups[name];
+    if (runs == null ||
+        runs.length != groups['dense']?.length ||
+        runs.any((r) => r['case'] != name)) {
+      throw FormatException('Unbalanced $name');
+    }
+    final result = summarize(runs);
+    final baseline = summaries['dense'] ?? result;
+    for (final key in [
+      'os',
+      'dart',
+      'window',
+      'zoom',
+      'build',
+      'points',
+      'sprites',
+      'spriteStatus',
+      'tileStatus',
+      'textureTiles',
+    ]) {
+      if (jsonEncode(result[key]) != jsonEncode(baseline[key])) {
+        throw FormatException('Different $key for $name');
+      }
+    }
+    if (result['points'] != 4098 ||
+        result['fallback'] != 0 ||
+        result['markers'] != 0 ||
+        result['tiles'] != (name == 'varied' ? 128 : 16) ||
+        result['culled'] is! int ||
+        (result['culled'] as int) < 0 ||
+        (result['textureObjects'] as int) + (result['culled'] as int) != 4098 ||
+        (name == 'clustered' &&
+            (result['textureObjects'] as int) <=
+                (baseline['textureObjects'] as int)) ||
+        (name == 'varied' &&
+            result['textureObjects'] != baseline['textureObjects'])) {
+      throw FormatException('Unexpected draw coverage: $name');
+    }
+    summaries[name] = result;
+  }
+  return summaries;
+}
+
+List<Map<String, dynamic>> readRuns(String path) {
+  final reports = Directory(path)
       .listSync(followLinks: false)
       .whereType<File>()
       .where((file) => file.path.endsWith('.json'));
-  final data = summarize([
+  return [
     for (final file in reports)
       jsonDecode(file.readAsStringSync()) as Map<String, dynamic>,
-  ]);
+  ];
+}
+
+void main(List<String> args) {
+  final data = args.length == 2 && args.first == '--compare'
+      ? compareDensity({
+          for (final name in ['dense', 'clustered', 'varied'])
+            name: readRuns('${args.last}/$name'),
+        })
+      : summarize(readRuns(args.single));
   stdout.writeln(const JsonEncoder.withIndent('  ').convert(data));
 }

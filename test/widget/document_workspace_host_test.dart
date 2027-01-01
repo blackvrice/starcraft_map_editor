@@ -21,6 +21,58 @@ Future<void> _dispose(WidgetTester tester, MultiMapFixture f) async {
 }
 
 void main() {
+  testWidgets('applied map title survives undo and redo from the map tab', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final f = MultiMapFixture(), doc = f.addMap();
+    f.beforeDispose = () => tester.binding.endOfFrame;
+    addTearDown(() => _dispose(tester, f));
+    await tester.pumpWidget(
+      StarCraftMapEditorApp(dependencies: doc.value, workspace: f.workspace),
+    );
+    await tester.pumpAndSettle();
+    String title() => const ChkScenarioTextEditor()
+        .read(doc.maps.state.session!.rawDocument)
+        .title;
+    final before = title();
+    Future<void> tap(String key) async {
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> control(LogicalKeyboardKey key) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(key);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+    }
+
+    await tap('map-settings-tab');
+    await tester.enterText(
+      find.byKey(const Key('map-information-title')),
+      'M8 확인',
+    );
+    await tester.pumpAndSettle();
+    await tap('map-information-apply');
+    expect(title(), 'M8 확인');
+    await tap('map-document-tab');
+    await control(LogicalKeyboardKey.keyZ);
+    expect(title(), before);
+    await control(LogicalKeyboardKey.keyY);
+    expect(title(), 'M8 확인');
+    await tap('map-settings-tab');
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('map-information-title')))
+          .controller!
+          .text,
+      title(),
+    );
+  });
   testWidgets('keyboard creates a map, focuses its canvas and selects a tile', (
     tester,
   ) async {

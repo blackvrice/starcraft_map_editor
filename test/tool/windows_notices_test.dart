@@ -5,6 +5,38 @@ import '../../tool/check_windows_notices.dart' as audit;
 import '../../tool/windows_release_inventory.dart' as inventory;
 
 void main() {
+  test('notice matches both package header and exact complete body', () {
+    final result = audit.noticeEntries(
+      'a\nb\n\nbody${audit.separator}c\n\nnext',
+    );
+    expect(result, {('a', 'body'), ('b', 'body'), ('c', 'next')});
+    expect(result, isNot(contains(('a', 'next'))));
+    expect(audit.noticeEntries('body', package: 'a'), {('a', 'body')});
+    expect(() => audit.noticeEntries('a\n\n'), throwsFormatException);
+  });
+  test('all native notices must match pinned build source files', () async {
+    final root = await Directory.systemTemp.createTemp('m8_sources');
+    addTearDown(() => root.delete(recursive: true));
+    final sources = Directory('${root.path}/sources');
+    for (final entry in audit.nativeSources.entries) {
+      for (final path in [
+        '${sources.path}/${entry.value}',
+        '${root.path}/data/licenses/${entry.key}',
+      ]) {
+        final file = File(path);
+        await file.parent.create(recursive: true);
+        await file.writeAsString(entry.key);
+      }
+    }
+    await audit.verifyNativeSources(root, sources: sources);
+    await File(
+      '${root.path}/data/licenses/StormLib/LICENSE',
+    ).writeAsString('altered');
+    await expectLater(
+      audit.verifyNativeSources(root, sources: sources),
+      throwsFormatException,
+    );
+  });
   test('preview inventory fails closed on missing or extra files', () async {
     final root = await Directory.systemTemp.createTemp('m8_inventory');
     addTearDown(() => root.delete(recursive: true));

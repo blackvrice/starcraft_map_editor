@@ -1,4 +1,5 @@
 import 'dart:ui' as ui;
+import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:starcraft_map_editor/presentation/map_canvas/map_canvas.dart';
 import 'package:starcraft_map_editor/presentation/map_canvas/terrain_tile_texture.dart';
@@ -6,6 +7,32 @@ import '../../tool/dense_map_fixture.dart';
 import '../../tool/summarize_release_map_profile.dart';
 
 void main() {
+  test('stress cases isolate object spacing and terrain variety', () {
+    final regular = denseMapFixture();
+    final center = denseMapFixture(clustered: true);
+    final varied = denseMapFixture(varied: true);
+    for (final (i, section) in regular.sections.indexed) {
+      if (section.name != 'UNIT') {
+        expect(center.sections[i].payload, section.payload);
+      }
+      if (!{'MTXM', 'TILE'}.contains(section.name)) {
+        expect(varied.sections[i].payload, section.payload);
+      }
+    }
+    final units = ByteData.sublistView(
+      Uint8List.fromList(
+        center.sections.singleWhere((s) => s.name == 'UNIT').payload,
+      ),
+    );
+    for (var i = 0; i < 4096; i++) {
+      final offset = (i + 2) * 36;
+      expect(units.getUint16(offset + 4, Endian.little), 2080 + i % 64 * 64);
+      expect(units.getUint16(offset + 6, Endian.little), 2080 + i ~/ 64 * 64);
+    }
+    final tiles = varied.sections.singleWhere((s) => s.name == 'MTXM').payload;
+    expect(tiles, varied.sections.singleWhere((s) => s.name == 'TILE').payload);
+    expect(tiles.toSet(), {0, for (var i = 32; i < 160; i++) i});
+  });
   test('dense fixture adds a complete numeric grid without asset bytes', () {
     final doc = denseMapFixture();
     final units = doc.sections.singleWhere((s) => s.name == 'UNIT').payload;
@@ -52,6 +79,31 @@ void main() {
       },
     );
     expect((summarize(runs)['dense'] as Map)['dragUs']['count'], 180);
+    final groups = {
+      'dense': runs,
+      'clustered': [
+        for (final r in runs)
+          {...r, 'case': 'clustered', 'textureObjects': 4098, 'culled': 0},
+      ],
+      'varied': [
+        for (final r in runs) {...r, 'case': 'varied', 'tiles': 128},
+      ],
+    };
+    expect(compareDensity(groups), hasLength(3));
+    for (final invalid in [
+      {'fallback': 1},
+      {'build': 1},
+      {'tiles': 16},
+      {'markers': 1},
+      {'culled': 0},
+    ]) {
+      final original = groups['varied']!.first;
+      groups['varied']![0] = {...original, ...invalid};
+      expect(() => compareDensity(groups), throwsFormatException);
+      groups['varied']![0] = original;
+    }
+    groups['clustered']!.removeLast();
+    expect(() => compareDensity(groups), throwsFormatException);
     runs.first['build'] = 0;
     expect(() => summarize(runs), throwsFormatException);
     for (final r in runs) {

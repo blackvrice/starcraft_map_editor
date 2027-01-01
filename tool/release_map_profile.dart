@@ -240,6 +240,8 @@ Future<void> main() async {
   final sizes = const {
     'small': [32],
     'dense': [256],
+    'clustered': [256],
+    'varied': [256],
     'large': [256],
     'multi': [32, 256, 32, 256],
   }[name];
@@ -250,6 +252,7 @@ Future<void> main() async {
     exit(2);
   }
   final output = File(path);
+  final assets = const {'dense', 'clustered', 'varied'}.contains(name);
   await output.create(exclusive: true);
   final root = await Directory.systemTemp.createTemp('m8_');
   final docs = <_Document>[];
@@ -265,13 +268,18 @@ Future<void> main() async {
     await _frame();
     for (final size in sizes.toSet()) {
       final seed = _Document();
-      if (name == 'dense') {
+      if (assets) {
         final result = await seed.archive.writeTemporary(
           MapArchiveWriteRequest(
             operationId: 'm8-dense',
             sourcePath: null,
             temporaryOutputPath: '${root.path}/$size.scx',
-            scenarioChkBytes: const RawChkEncoder().encode(denseMapFixture()),
+            scenarioChkBytes: const RawChkEncoder().encode(
+              denseMapFixture(
+                clustered: name == 'clustered',
+                varied: name == 'varied',
+              ),
+            ),
             timeout: const Duration(seconds: 30),
           ),
         );
@@ -307,13 +315,13 @@ Future<void> main() async {
       if (doc.maps.state.session == null) throw StateError('Open failed');
     }
     report['openUs'] = open.elapsedMicroseconds;
-    if (name == 'dense') {
+    if (assets) {
       report.addAll(
         await docs.last.loadAssets(Platform.environment['M8_ASSETS']!),
       );
     }
     report.addAll(await _drag(docs.last, sizes.last));
-    if (name == 'dense' &&
+    if (assets &&
         ((report['textureTiles'] as int) == 0 ||
             (report['textureObjects'] as int) == 0 ||
             (report['points'] as int) < 4096)) {
